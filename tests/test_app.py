@@ -234,3 +234,19 @@ def test_match_rejects_an_unknown_country(client):
     assert response.status_code == 400
     assert "XX" in response.get_json()["error"]
 
+
+def test_similar_regions(client):
+    body = client.get("/api/regions/es61/similar").get_json()
+    assert body["id"] == "ES61"
+    assert len(body["similar"]) == 5
+    assert "ES61" not in [entry["id"] for entry in body["similar"]]
+    scores = [entry["similarity"] for entry in body["similar"]]
+    assert scores == sorted(scores, reverse=True)
+    assert set(body["similar"][0]) == {"id", "name", "country_name", "similarity", "compared_on"}
+
+
+def test_similar_regions_count_and_errors(client):
+    assert len(client.get("/api/regions/ES61/similar?count=2").get_json()["similar"]) == 2
+    assert client.get("/api/regions/ES61/similar?count=50").status_code == 400
+    assert client.get("/api/regions/ZZ99/similar").status_code == 404
+

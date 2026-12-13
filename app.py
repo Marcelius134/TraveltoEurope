@@ -5,6 +5,7 @@ Run locally with:  flask run   (or: python app.py)
 from flask import Flask, jsonify, render_template, request
 
 import matcher
+import similar
 from store import Store
 
 
@@ -139,6 +140,17 @@ def create_app(store=None):
         except matcher.FilterError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify({"id": region["id"], "scores": scores, "seasonal": matcher.is_seasonal(filters)})
+
+    @app.get("/api/regions/<region_id>/similar")
+    def region_similar(region_id):
+        """The regions most like this one, for "Regions like this" in the card."""
+        region = store.region(region_id.upper())
+        if region is None:
+            return jsonify({"error": f"No region with id '{region_id}'."}), 404
+        count = request.args.get("count", similar.DEFAULT_COUNT, type=int)
+        if not 1 <= count <= similar.MAX_COUNT:
+            return jsonify({"error": f"'count' must be a number from 1 to {similar.MAX_COUNT}."}), 400
+        return jsonify({"id": region["id"], "similar": similar.most_similar(region, store.regions, count)})
 
     @app.get("/api/cities")
     def city_list():

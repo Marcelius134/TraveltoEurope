@@ -278,6 +278,17 @@ def test_saved_regions_carry_a_heart_on_the_map(context, base_url):
     expect(page.locator(".saved-mark")).to_have_count(0)
 
 
+def test_a_region_card_suggests_regions_like_it(context, base_url):
+    page = open_page(context, base_url, "?region=ES61")
+    section = page.locator('[data-section="similar"]')
+    expect(section.locator(".similar-list button")).to_have_count(5)
+    expect(section.locator(".similar-list__score").first).to_contain_text("% alike")
+    expect(section.locator(".fineprint")).to_contain_text("Compared on climate")
+    first = section.locator(".similar-list__name").first.evaluate("(node) => node.firstChild.textContent")
+    section.locator(".similar-list button").first.click()
+    expect(page.locator("#drawer-title")).to_have_text(first)
+
+
 # ---------- Saved places ----------
 
 def test_saved_places_survive_a_reload(context, base_url):
