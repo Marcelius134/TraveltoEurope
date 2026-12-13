@@ -123,6 +123,32 @@ def test_a_link_with_countries_and_a_card_outside_them(context, base_url):
     expect(page.locator(".fit__row")).to_contain_text("Not in the countries you chose")
 
 
+def test_surprise_me_opens_a_region_that_fits(page):
+    choose(page, "Hot", "Seaside")
+    expect(page.locator(".results__count")).to_be_visible()
+    page.locator("#surprise").click()
+    expect(page.locator("#drawer")).to_be_visible()
+    picked = state(page, "selected")
+    assert page.evaluate("(id) => window.ET.isMatch(id)", picked)
+    # A second press opens a different region.
+    page.locator("#surprise").click()
+    page.wait_for_function("(id) => window.ET.state.selected !== id", arg=picked)
+
+
+def test_surprise_me_with_nothing_chosen_opens_any_region(page):
+    page.locator("#surprise").click()
+    expect(page.locator("#drawer")).to_be_visible()
+    assert state(page, "selected") in page.evaluate("() => Object.keys(window.ET.state.names)")
+
+
+def test_surprise_me_says_so_when_nothing_fits(context, base_url):
+    page = open_page(context, base_url, "?coast=high&countries=LI")  # Liechtenstein has no sea
+    expect(page.locator(".results__count")).to_have_text("No region fits yet")
+    page.locator("#surprise").click()
+    expect(page.locator("#surprise")).to_contain_text("Loosen a filter")
+    expect(page.locator("#drawer")).to_be_hidden()
+
+
 # ---------- Region, city and places ----------
 
 def test_a_region_card_explains_the_fit_and_the_best_months(page):
