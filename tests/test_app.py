@@ -213,3 +213,24 @@ def test_match_rejects_an_unknown_origin(client):
     assert response.status_code == 400
     assert "paris" in response.get_json()["error"]
 
+
+def test_meta_lists_every_country(client):
+    countries = client.get("/api/meta").get_json()["countries"]
+    names = [country["name"] for country in countries]
+    assert names == sorted(names)
+    assert {"code": "IT", "name": "Italy", "regions": 21} in countries
+    assert sum(country["regions"] for country in countries) > 300
+
+
+def test_match_with_countries(client):
+    results = client.post("/api/match", json={"filters": {"coast": "high"}, "countries": ["IT", "HR"]}).get_json()["results"]
+    inside = [r["id"] for r in results if r["outside"] == []]
+    assert len(inside) == 21 + 4
+    assert all(region_id[:2] in ("IT", "HR") for region_id in inside)
+
+
+def test_match_rejects_an_unknown_country(client):
+    response = client.post("/api/match", json={"filters": {}, "countries": ["XX"]})
+    assert response.status_code == 400
+    assert "XX" in response.get_json()["error"]
+

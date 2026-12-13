@@ -286,6 +286,31 @@ ul { padding: 0; list-style: none; }
 
 .threshold__row { display: flex; align-items: center; gap: 12px; }
 .distance__row { margin-top: 12px; }
+
+.country-picker { border: 1px solid var(--hairline); border-radius: 6px; }
+.country-picker summary {
+  cursor: pointer;
+  padding: 7px 12px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+.country-picker summary:hover, .country-picker[open] summary { color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 10px 12px; }
+.chip {
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.chip:hover { color: var(--text); border-color: var(--line); }
+.chip[aria-pressed="true"] {
+  background: var(--glow);
+  border-color: var(--glow);
+  color: var(--glow-ink);
+  font-weight: 600;
+}
 .distance__row[hidden] { display: none; }
 .threshold__row.distance__row output { font-size: 18px; min-width: 84px; }
 .threshold__row input { flex: 1; accent-color: var(--glow); }

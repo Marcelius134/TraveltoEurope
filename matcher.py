@@ -5,8 +5,9 @@ The page sends the chosen filters, for example
 and optionally a month (1 to 12). Every region gets a score from 0 to 100,
 or None when the region has no data for one of the chosen filters.
 
-A trip can also be limited to regions within a distance of a Turkish city.
-Regions past the limit keep their score but are marked "outside".
+A trip can also be limited to regions within a distance of a Turkish city,
+or to a few countries. Regions past a limit keep their score but are marked
+"outside".
 """
 import math
 
@@ -128,6 +129,28 @@ def validate_distance(origin, max_km):
     return origin, max_km
 
 
+def country_list(regions):
+    """Every country in the data, by name, with how many regions it has."""
+    countries = {}
+    for region in regions:
+        entry = countries.setdefault(region["country"], {"code": region["country"], "name": region["country_name"], "regions": 0})
+        entry["regions"] += 1
+    return sorted(countries.values(), key=lambda entry: entry["name"])
+
+
+def validate_countries(countries, regions):
+    """Check the country part of a request and return a set of codes (empty for all)."""
+    if countries is None:
+        return set()
+    if not isinstance(countries, list) or not all(isinstance(code, str) for code in countries):
+        raise FilterError("'countries' must be a list of country codes such as [\"IT\", \"ES\"].")
+    known = {region["country"] for region in regions}
+    unknown = [code for code in countries if code not in known]
+    if unknown:
+        raise FilterError(f"Unknown country code '{unknown[0]}'. Use the codes listed in /api/meta.")
+    return set(countries)
+
+
 def distance_km(lat1, lon1, lat2, lon2):
     """Straight-line (great-circle) distance between two points, in kilometres."""
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
@@ -222,23 +245,27 @@ def score_region(region, filters, month=None):
     return {"id": region["id"], "score": score, "matches": matches, "missing": missing, "_depth": depth}
 
 
-def score_all(regions, filters, month=None, origin=None, max_km=None):
+def score_all(regions, filters, month=None, origin=None, max_km=None, countries=None):
     """Score every region. Returns a list ordered best first, unknown last.
 
     With an origin, each result also carries "distance_km". With max_km too,
     regions further away get "distance" in their "outside" list and go last.
+    With countries, regions of other countries get "country" in that list.
     """
     filters, month = validate(filters, month)
     origin, max_km = validate_distance(origin, max_km)
-    limited = max_km is not None
+    countries = validate_countries(countries, regions)
+    limited = max_km is not None or bool(countries)
     results = []
     for region in regions:
         result = score_region(region, filters, month)
         result["outside"] = []
         if origin:
             result["distance_km"] = region_distance(region, origin)
-            if limited and result["distance_km"] > max_km:
+            if max_km is not None and result["distance_km"] > max_km:
                 result["outside"].append("distance")
+        if countries and region["country"] not in countries:
+            result["outside"].append("country")
         if limited and not filters:
             # Only a limit was chosen: every region inside it fits fully.
             result["score"] = 100

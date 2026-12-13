@@ -99,6 +99,30 @@ def test_clearing_filters_also_clears_the_distance(page):
     expect(page.locator("#distance-row")).to_be_hidden()
 
 
+def test_choosing_countries_keeps_the_rest_of_the_map_dark(page):
+    expect(page.locator("#country-summary")).to_have_text("All countries")
+    page.locator("#country-summary").click()
+    page.locator('.chip[data-country="IT"]').click()
+    expect(page.locator("#country-summary")).to_have_text("Italy")
+    expect(page.locator(".results__count")).to_have_text("21 regions fit")
+    choose(page, "Seaside")
+    page.wait_for_function("() => window.ET.state.filters.coast === 'high'")
+    expect(page.locator(".results__list button").first).to_contain_text("Italy")
+    page.locator('.chip[data-country="EL"]').click()
+    expect(page.locator("#country-summary")).to_have_text("Italy, Greece")
+    expect(page).to_have_url(re.compile(r"\?coast=high&countries=IT,EL$"))
+    lit = page.evaluate("() => Object.keys(window.ET.state.scores).filter(window.ET.isMatch)")
+    assert lit and all(region_id[:2] in ("IT", "EL") for region_id in lit)
+
+
+def test_a_link_with_countries_and_a_card_outside_them(context, base_url):
+    page = open_page(context, base_url, "?countries=it,nope,IT&region=ES61")
+    assert state(page, "countries") == ["IT"]
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    expect(page.locator(".fit__score")).to_have_text("Outside your limits")
+    expect(page.locator(".fit__row")).to_contain_text("Not in the countries you chose")
+
+
 # ---------- Region, city and places ----------
 
 def test_a_region_card_explains_the_fit_and_the_best_months(page):

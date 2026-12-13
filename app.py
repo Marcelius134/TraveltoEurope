@@ -78,6 +78,7 @@ def create_app(store=None):
                 "default": matcher.DISTANCE_DEFAULT_KM,
             },
             "region_count": len(store.regions),
+            "countries": matcher.country_list(store.regions),
         })
 
     @app.post("/api/match")
@@ -92,6 +93,7 @@ def create_app(store=None):
                 body.get("month"),
                 origin=body.get("origin"),
                 max_km=body.get("max_km"),
+                countries=body.get("countries"),
             )
         except matcher.FilterError as error:
             return jsonify({"error": str(error)}), 400

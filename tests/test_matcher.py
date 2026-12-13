@@ -7,6 +7,7 @@ def make_region(**overrides):
     region = {
         "id": "XX00",
         "name": "Testland",
+        "country": "XX",
         "country_name": "Nowhere",
         "climate": {
             # January .. December
@@ -188,4 +189,53 @@ def test_without_a_limit_results_carry_no_distance():
 def test_bad_distance_requests_are_rejected(origin, max_km):
     with pytest.raises(matcher.FilterError):
         matcher.score_all([make_region()], {}, origin=origin, max_km=max_km)
+
+
+# ---------- Countries ----------
+
+def test_regions_of_other_countries_are_outside():
+    italy = make_region(id="IT01", country="IT", country_name="Italy")
+    spain = make_region(id="ES01", country="ES", country_name="Spain")
+    greece = make_region(id="EL01", country="EL", country_name="Greece")
+    results = matcher.score_all([greece, spain, italy], {"coast": "high"}, countries=["IT", "ES"])
+    outside = {r["id"]: r["outside"] for r in results}
+    assert outside == {"IT01": [], "ES01": [], "EL01": ["country"]}
+    assert results[-1]["id"] == "EL01"
+
+
+def test_no_countries_means_every_country():
+    regions = [make_region(id="IT01", country="IT"), make_region(id="ES01", country="ES")]
+    for countries in (None, []):
+        results = matcher.score_all(regions, {"coast": "high"}, countries=countries)
+        assert all(r["outside"] == [] for r in results)
+
+
+def test_a_country_alone_fits_its_regions():
+    regions = [make_region(id="IT01", country="IT"), make_region(id="ES01", country="ES")]
+    results = matcher.score_all(regions, {}, countries=["IT"])
+    assert [(r["id"], r["score"], r["outside"]) for r in results] == [("IT01", 100, []), ("ES01", 100, ["country"])]
+
+
+def test_a_region_can_be_outside_for_two_reasons():
+    lisbon = make_region(id="PT01", country="PT", centroid=[38.7, -9.1])
+    result = matcher.score_all([lisbon, make_region()], {}, origin="istanbul", max_km=1000, countries=["XX"])[-1]
+    assert result["outside"] == ["distance", "country"]
+
+
+@pytest.mark.parametrize("countries", ["IT", ["ZZ"], [7], {"IT": True}])
+def test_bad_country_requests_are_rejected(countries):
+    with pytest.raises(matcher.FilterError):
+        matcher.score_all([make_region(country="IT")], {}, countries=countries)
+
+
+def test_country_list_counts_regions_and_sorts_by_name():
+    regions = [
+        make_region(id="IT01", country="IT", country_name="Italy"),
+        make_region(id="IT02", country="IT", country_name="Italy"),
+        make_region(id="AT01", country="AT", country_name="Austria"),
+    ]
+    assert matcher.country_list(regions) == [
+        {"code": "AT", "name": "Austria", "regions": 1},
+        {"code": "IT", "name": "Italy", "regions": 2},
+    ]
 

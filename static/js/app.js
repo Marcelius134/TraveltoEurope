@@ -21,6 +21,7 @@
     month: null,
     origin: null, // "istanbul", "ankara" or "izmir" when a distance limit is on
     maxKm: 2000,
+    countries: [], // country codes such as "IT"; empty means every country
     threshold: 70,
     scores: {},
     ranked: [],
@@ -97,7 +98,7 @@
   }
 
   function hasLimits() {
-    return Boolean(state.origin);
+    return Boolean(state.origin) || state.countries.length > 0;
   }
 
   function originLabel() {
@@ -303,6 +304,7 @@
       const tooFar = result.outside.includes("distance");
       box.append(h("span", {}, formatKm(result.distance_km) + " from " + originLabel() + (tooFar ? ", past your limit" : "")));
     }
+    if (result && result.outside.includes("country")) box.append(h("span", {}, "Not in the countries you chose"));
     return box;
   }
 
@@ -356,6 +358,9 @@
   const distanceInput = document.getElementById("max-distance");
   const distanceValue = document.getElementById("max-distance-value");
   const distanceNote = document.getElementById("distance-note");
+  const countryList = document.getElementById("country-list");
+  const countrySummary = document.getElementById("country-summary");
+  const countryNote = document.getElementById("country-note");
 
   function renderFilters() {
     filterList.replaceChildren(
@@ -446,6 +451,46 @@
     runMatch();
   });
 
+  // ---------- Countries ----------
+
+  function countryName(code) {
+    const country = state.meta.countries.find((item) => item.code === code);
+    return country ? country.name : code;
+  }
+
+  function renderCountries() {
+    countryList.replaceChildren(
+      ...state.meta.countries.map((country) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "chip",
+            "data-country": country.code,
+            "aria-pressed": String(state.countries.includes(country.code)),
+            title: country.regions + (country.regions === 1 ? " region" : " regions"),
+            onclick: () => toggleCountry(country.code),
+          },
+          country.name
+        )
+      )
+    );
+    const chosen = state.countries.map(countryName);
+    if (chosen.length === 0) countrySummary.textContent = "All countries";
+    else if (chosen.length <= 3) countrySummary.textContent = chosen.join(", ");
+    else countrySummary.textContent = chosen.length + " countries";
+    countryNote.textContent = chosen.length
+      ? "Only regions in these countries can light up."
+      : "Open the list to keep the map to one or a few countries.";
+  }
+
+  function toggleCountry(code) {
+    if (state.countries.includes(code)) state.countries = state.countries.filter((other) => other !== code);
+    else state.countries = state.countries.concat(code);
+    renderCountries();
+    runMatch();
+  }
+
   function toggleFilter(name, level) {
     if (state.filters[name] === level) delete state.filters[name];
     else state.filters[name] = level;
@@ -474,6 +519,8 @@
     if (Number.isFinite(choices.maxKm) && choices.maxKm >= distance.min && choices.maxKm <= distance.max) {
       state.maxKm = Math.round(choices.maxKm / distance.step) * distance.step;
     }
+    const codes = state.meta.countries.map((country) => country.code);
+    state.countries = (choices.countries || []).filter((code, index, all) => codes.includes(code) && all.indexOf(code) === index);
     const min = Number(thresholdInput.min);
     const max = Number(thresholdInput.max);
     if (Number.isFinite(choices.threshold) && choices.threshold >= min && choices.threshold <= max) {
@@ -484,6 +531,7 @@
     renderFilters();
     renderMonths();
     renderDistance();
+    renderCountries();
     return runMatch();
   }
 
@@ -502,8 +550,10 @@
   clearButton.addEventListener("click", () => {
     state.filters = {};
     state.origin = null;
+    state.countries = [];
     renderFilters();
     renderDistance();
+    renderCountries();
     runMatch();
   });
 
@@ -520,6 +570,7 @@
           choices.origin = state.origin;
           choices.max_km = state.maxKm;
         }
+        if (state.countries.length > 0) choices.countries = state.countries;
         const data = await api("/api/match", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -566,7 +617,7 @@
     ];
     if (matched.length === 0) {
       nodes.push(
-        h("p", { class: "results__hint" }, state.origin ? "Lower the fit, drop a filter or allow a longer distance." : "Lower the fit, or drop a filter.")
+        h("p", { class: "results__hint" }, hasLimits() ? "Lower the fit, drop a filter or widen your limits." : "Lower the fit, or drop a filter.")
       );
     } else {
       nodes.push(
@@ -591,9 +642,7 @@
                     state.origin && hasPreferences() ? " · " + formatKm(result.distance_km) : ""
                   )
                 ),
-                // With no filter chosen every region inside the limit is a 100% fit,
-                // so the distance says more.
-                h("span", { class: "results__score" }, hasPreferences() ? result.score + "%" : formatKm(result.distance_km))
+                h("span", { class: "results__score" }, scoreText(result))
               )
             )
           )
@@ -615,6 +664,14 @@
     resultsBox.replaceChildren(...nodes);
   }
 
+  // With no filter chosen every region inside the limits is a 100% fit,
+  // so the distance (or nothing) says more.
+  function scoreText(result) {
+    if (hasPreferences()) return result.score + "%";
+    if (state.origin) return formatKm(result.distance_km);
+    return "";
+  }
+
   // ---------- Sidebar as a sheet on small screens ----------
 
   const sidebar = document.getElementById("sidebar");
@@ -628,7 +685,7 @@
   sidebarToggle.addEventListener("click", () => setSidebarOpen(!sidebar.classList.contains("is-open")));
 
   function updateToggleLabel() {
-    const count = Object.keys(state.filters).length + (state.origin ? 1 : 0);
+    const count = Object.keys(state.filters).length + (state.origin ? 1 : 0) + (state.countries.length > 0 ? 1 : 0);
     if (count === 0) {
       sidebarToggleLabel.textContent = "Filters";
       return;
@@ -837,6 +894,17 @@
         )
       );
     }
+    if (state.countries.length > 0) {
+      const elsewhere = result.outside.includes("country");
+      rows.push(
+        h(
+          "div",
+          { class: "fit__row" },
+          h("span", {}, elsewhere ? "Not in the countries you chose" : "In a country you chose"),
+          h("span", { class: elsewhere ? "" : "is-ok" }, elsewhere ? "left out" : "yes")
+        )
+      );
+    }
     return rows;
   }
 
@@ -979,6 +1047,7 @@
       renderFilters();
       renderMonths();
       renderDistance();
+      renderCountries();
       renderResults();
       emit("ready", state);
     } catch (error) {
