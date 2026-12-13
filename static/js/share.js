@@ -2,6 +2,7 @@
 // copied link opens the same filters, month, region or city for someone else.
 //
 // Example: /?temperature=high&coast=high&month=7&fit=80&region=ES61
+//          /?coast=high&from=istanbul&maxkm=1500&countries=EL,HR
 (function () {
   "use strict";
 
@@ -17,6 +18,11 @@
       if (state.filters[filter.name]) params.set(filter.name, state.filters[filter.name]);
     });
     if (state.month) params.set("month", state.month);
+    if (state.origin) {
+      params.set("from", state.origin);
+      params.set("maxkm", state.maxKm);
+    }
+    if (state.countries.length > 0) params.set("countries", state.countries.join(","));
     if (state.threshold !== state.meta.default_threshold) params.set("fit", state.threshold);
     if (state.view === "city" && state.cityId) params.set("city", state.cityId);
     else if (state.view === "region" && state.selected) params.set("region", state.selected);
@@ -28,7 +34,8 @@
 
   function syncAddress() {
     if (restoring || !state.meta) return;
-    const query = currentParams().toString();
+    // Commas are safe in an address; leaving them unescaped keeps "countries=IT,EL" readable.
+    const query = currentParams().toString().replace(/%2C/g, ",");
     const address = window.location.pathname + (query ? "?" + query : "");
     if (address !== window.location.pathname + window.location.search) {
       window.history.replaceState(null, "", address);
@@ -50,11 +57,14 @@
     const month = Number(params.get("month"));
     const threshold = Number(params.get("fit"));
     try {
-      if (Object.keys(filters).length > 0 || params.has("month") || params.has("fit")) {
+      if (Object.keys(filters).length > 0 || params.has("month") || params.has("fit") || params.has("from") || params.has("countries")) {
         await ET.applyState({
           filters,
           month: Number.isInteger(month) ? month : null,
           threshold: params.has("fit") ? threshold : NaN,
+          origin: (params.get("from") || "").toLowerCase(),
+          maxKm: params.has("maxkm") ? Number(params.get("maxkm")) : NaN,
+          countries: (params.get("countries") || "").toUpperCase().split(",").filter(Boolean),
         });
       }
       if (BASEMAPS.includes(params.get("map"))) ET.setBasemap(params.get("map"));
