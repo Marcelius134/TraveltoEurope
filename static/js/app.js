@@ -6,6 +6,10 @@
   const GLOW = "#f5b942";
   const LINE = "#7f93a8";
   const TEXT = "#eef2f6";
+  // Regions waiting in the comparison get their own outline, so the gold glow
+  // keeps meaning "fits your filters" and nothing else.
+  const COMPARE_LINE = "#c792ea";
+  const COMPARE_LINE_ON_LIGHT = "#6a2c9c"; // the terrain map is pale
   const MONTH_LETTERS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
   const RESULTS_SHOWN = 8;
   // Leave room for the drawer when the map frames a region.
@@ -202,7 +206,22 @@
       style.weight = 2;
       style.opacity = 1;
     }
+    if (isCompared(id)) {
+      style.color = currentBasemap === "terrain" ? COMPARE_LINE_ON_LIGHT : COMPARE_LINE;
+      style.weight = id === state.selected ? 3.2 : 2.4;
+      style.opacity = 1;
+      style.dashArray = null;
+    }
     return style;
+  }
+
+  function isCompared(id) {
+    return Array.isArray(state.compare) && state.compare.includes(id);
+  }
+
+  function isSavedRegion(id) {
+    const saved = window.ET && window.ET.savedPlaces ? window.ET.savedPlaces() : [];
+    return saved.some((entry) => entry.kind === "region" && entry.id === id);
   }
 
   function isMatch(id) {
@@ -230,6 +249,8 @@
     if (hasFilters()) {
       Object.keys(featuresById).filter(isMatch).forEach((id) => glowLayer.addData(featuresById[id]));
     }
+    // Thick outlines go on top, or a neighbour's thin line would cut through them.
+    (state.compare || []).forEach((id) => layersById[id] && layersById[id].bringToFront());
     if (state.selected && layersById[state.selected]) layersById[state.selected].bringToFront();
     if (announce) {
       const pane = map.getPane("glow");
@@ -242,6 +263,8 @@
   function tipContent(id) {
     const box = h("div", {}, h("strong", {}, state.names[id] ? state.names[id].name : id));
     if (state.names[id]) box.append(h("span", {}, state.names[id].country_name));
+    if (isCompared(id)) box.append(h("span", { class: "map-tip__mark map-tip__mark--compare" }, "In your comparison"));
+    if (isSavedRegion(id)) box.append(h("span", { class: "map-tip__mark map-tip__mark--saved" }, "Saved"));
     const result = state.scores[id];
     if (hasFilters() && result) {
       if (result.score === null) {
@@ -272,13 +295,16 @@
         layersById[id] = layer;
         layer.bindTooltip(() => tipContent(id), { sticky: true, className: "map-tip", direction: "top", offset: [0, -6] });
         layer.on("mouseover", () => {
-          if (id !== state.selected) layer.setStyle({ weight: 1.6, opacity: 0.95 });
+          if (id !== state.selected && !isCompared(id)) layer.setStyle({ weight: 1.6, opacity: 0.95 });
         });
         layer.on("mouseout", () => layer.setStyle(regionStyle(feature)));
         layer.on("click", () => selectRegion(id));
       },
     }).addTo(map);
   }
+
+  // Redraw the outlines whenever a region joins or leaves the comparison.
+  on("compare:changed", () => restyleRegions());
 
   // The glow should not hide streets and coast once the traveller zooms in.
   map.on("zoomend", () => {
@@ -796,7 +822,7 @@
 
   window.ET = {
     map, state, on, emit, h, svg, api, showStatus, openDrawer, closeDrawer, selectRegion, restyleRegions, focusOn, isNarrow,
-    layersById, hasFilters, isMatch, toggleMonth, applyState, setBasemap, monthLabel, missingLabels, glanceRow,
+    layersById, hasFilters, isMatch, isCompared, toggleMonth, applyState, setBasemap, monthLabel, missingLabels, glanceRow,
   };
 
   async function start() {

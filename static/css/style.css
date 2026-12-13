@@ -23,6 +23,8 @@
   --sea: #0b1420;
   --map-ink: #eef2f6;
   --map-glow: #f5b942;
+  --map-saved: #ff6b93;
+  --map-compare: #c792ea;
 
   --font-display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-ui: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
@@ -128,6 +130,27 @@ ul { padding: 0; list-style: none; }
 .map-tip strong { font-family: var(--font-display); font-weight: 400; font-size: 15px; }
 .map-tip span { display: block; color: var(--text-soft); }
 .map-tip .map-tip__score { color: var(--accent-text); }
+.map-tip .map-tip__mark { font-size: 12px; color: var(--text); }
+.map-tip .map-tip__mark::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+.map-tip .map-tip__mark--compare::before { border: 2px solid var(--map-compare); }
+.map-tip .map-tip__mark--saved::before { background: var(--map-saved); }
+
+/* Hearts on saved regions. */
+.leaflet-marker-icon.saved-mark {
+  background: transparent;
+  border: 0;
+  color: var(--map-saved);
+  filter: drop-shadow(0 0 1.5px var(--sea)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.saved-mark svg { width: 22px; height: 22px; display: block; }
 
 .basemaps {
   position: absolute;

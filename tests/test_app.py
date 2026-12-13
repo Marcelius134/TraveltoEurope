@@ -182,3 +182,10 @@ def test_region_year_reports_bad_requests(client):
     assert client.post("/api/regions/ZZ99/year", json={"filters": {}}).status_code == 404
     assert client.post("/api/regions/ES61/year", json={"filters": {"weather": "high"}}).status_code == 400
     assert client.post("/api/regions/ES61/year", data="nonsense").status_code == 400
+
+
+def test_region_list_gives_each_region_a_centre(client):
+    regions = client.get("/api/regions").get_json()["regions"]
+    andalusia = next(region for region in regions if region["id"] == "ES61")
+    lat, lon = andalusia["centroid"]
+    assert 36 < lat < 39 and -8 < lon < -1

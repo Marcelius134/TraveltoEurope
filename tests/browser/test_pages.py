@@ -174,6 +174,48 @@ def test_no_more_than_three_regions_can_be_compared(page):
     assert len(state(page, "compare")) == 2
 
 
+def outline_colour(page, region_id):
+    """The colour Leaflet drew a region's outline in."""
+    return page.evaluate("(id) => window.ET.layersById[id].options.color", region_id)
+
+
+def test_compared_regions_are_outlined_on_the_map(page):
+    choose(page, "Seaside")
+    pick_for_comparison(page, 0)
+    pick_for_comparison(page, 1)
+    first, second = state(page, "compare")
+    ordinary = page.evaluate("() => Object.keys(window.ET.layersById).find((id) => !window.ET.state.compare.includes(id))")
+    assert outline_colour(page, first) == outline_colour(page, second)
+    assert outline_colour(page, first) != outline_colour(page, ordinary)
+    # Still marked on the light terrain map, in a darker shade.
+    dark_shade = outline_colour(page, first)
+    page.locator('.basemaps button[data-basemap="terrain"]').click()
+    assert outline_colour(page, first) not in (dark_shade, outline_colour(page, ordinary))
+    # Leaving the comparison takes the mark away.
+    page.locator(".tray__remove").first.click()
+    assert outline_colour(page, first) == outline_colour(page, ordinary)
+    assert outline_colour(page, second) != outline_colour(page, ordinary)
+
+
+def test_saved_regions_carry_a_heart_on_the_map(context, base_url):
+    page = open_page(context, base_url, "?region=ES61")
+    expect(page.locator(".saved-mark")).to_have_count(0)
+    page.locator('#drawer-actions [data-action="save"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    expect(page.locator(".saved-mark")).to_have_attribute("title", "Andalusia (saved)")
+    # Saved cities have their own dot already; only regions get a heart.
+    page.locator(".city-list button", has_text="Seville").click()
+    page.locator('#drawer-actions [data-action="save"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    # The heart is still there after a reload, and goes when the region is removed.
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    page.locator(".saved-mark").click()
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    page.locator('.saved__remove[aria-label*="Andalusia"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(0)
+
+
 # ---------- Saved places ----------
 
 def test_saved_places_survive_a_reload(context, base_url):

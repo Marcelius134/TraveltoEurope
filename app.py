@@ -86,10 +86,15 @@ def create_app(store=None):
 
     @app.get("/api/regions")
     def region_list():
-        """Names for tooltips and the results list."""
+        """Names for tooltips and the results list, and where to pin a saved region."""
         return jsonify({
             "regions": [
-                {"id": region["id"], "name": region["name"], "country_name": region["country_name"]}
+                {
+                    "id": region["id"],
+                    "name": region["name"],
+                    "country_name": region["country_name"],
+                    "centroid": region["centroid"],
+                }
                 for region in store.regions
             ]
         })
