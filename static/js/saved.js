@@ -115,7 +115,7 @@
   }
 
   function scoreOf(entry) {
-    if (entry.kind !== "region" || !ET.hasFilters()) return null;
+    if (entry.kind !== "region" || !ET.hasPreferences()) return null;
     const result = state.scores[entry.id];
     return result && result.score !== null ? result.score + "%" : null;
   }

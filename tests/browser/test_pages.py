@@ -61,6 +61,44 @@ def test_regions_without_data_are_counted_not_hidden(page):
     expect(page.locator("#results")).to_contain_text("regions have no data yet")
 
 
+def test_a_distance_limit_keeps_far_regions_dark(page):
+    expect(page.locator("#distance-row")).to_be_hidden()
+    page.locator('#origin-list button[data-origin="istanbul"]').click()
+    expect(page.locator("#distance-row")).to_be_visible()
+    expect(page.locator(".results__count")).to_contain_text("regions fit")
+    # With no other filter the list is the closest regions, with their distance.
+    expect(page.locator(".results__list button").first).to_contain_text("Istanbul")
+    expect(page.locator(".results__score").first).to_contain_text("km")
+    before = page.locator(".leaflet-glow-pane path").count()
+    page.locator("#max-distance").fill("1000")
+    expect(page.locator("#max-distance-value")).to_have_text("1,000 km")
+    expect(page.locator("#distance-note")).to_contain_text("1,000 km from Istanbul")
+    page.wait_for_function("() => window.ET.state.ranked.every((r) => r.distance_km <= 1000 || r.outside.length)")
+    assert 0 < page.locator(".leaflet-glow-pane path").count() < before
+    assert state(page, "scores.ES61.outside") == ["distance"]
+
+
+def test_a_region_card_says_how_far_it_is(context, base_url):
+    page = open_page(context, base_url, "?coast=high&from=istanbul&maxkm=1000&region=ES61")
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    expect(page.locator(".fit .note")).to_contain_text("Outside your limits")
+    expect(page.locator(".fit__row").first).to_contain_text("From Istanbul")
+    expect(page.locator(".fit__row").first).to_contain_text("too far")
+    assert state(page, "origin") == "istanbul"
+    assert state(page, "maxKm") == 1000
+    expect(page.locator('#origin-list button[data-origin="istanbul"]')).to_have_attribute("aria-pressed", "true")
+
+
+def test_clearing_filters_also_clears_the_distance(page):
+    choose(page, "Seaside")
+    page.locator('#origin-list button[data-origin="izmir"]').click()
+    expect(page).to_have_url(re.compile(r"\?coast=high&from=izmir&maxkm=2000$"))
+    page.locator("#clear-filters").click()
+    expect(page.locator("#results")).to_contain_text("Nothing chosen yet")
+    assert state(page, "origin") is None
+    expect(page.locator("#distance-row")).to_be_hidden()
+
+
 # ---------- Region, city and places ----------
 
 def test_a_region_card_explains_the_fit_and_the_best_months(page):

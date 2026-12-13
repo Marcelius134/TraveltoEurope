@@ -70,6 +70,13 @@ def create_app(store=None):
             ],
             "months": matcher.MONTH_NAMES,
             "default_threshold": matcher.DEFAULT_THRESHOLD,
+            "origins": [{"name": name, "label": spec["label"]} for name, spec in matcher.ORIGINS.items()],
+            "distance": {
+                "min": matcher.DISTANCE_MIN_KM,
+                "max": matcher.DISTANCE_MAX_KM,
+                "step": matcher.DISTANCE_STEP_KM,
+                "default": matcher.DISTANCE_DEFAULT_KM,
+            },
             "region_count": len(store.regions),
         })
 
@@ -79,7 +86,13 @@ def create_app(store=None):
         if not isinstance(body, dict):
             return jsonify({"error": "Send a JSON object with 'filters' and an optional 'month'."}), 400
         try:
-            results = matcher.score_all(store.regions, body.get("filters", {}), body.get("month"))
+            results = matcher.score_all(
+                store.regions,
+                body.get("filters", {}),
+                body.get("month"),
+                origin=body.get("origin"),
+                max_km=body.get("max_km"),
+            )
         except matcher.FilterError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify({"results": results})

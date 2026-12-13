@@ -54,6 +54,16 @@
         <p id="month-note" class="note"></p>
       </section>
 
+      <section class="distance" aria-labelledby="distance-title">
+        <h2 id="distance-title" class="section-title">How far from Turkey?</h2>
+        <div id="origin-list" class="segments" role="group" aria-labelledby="distance-title"></div>
+        <div id="distance-row" class="threshold__row distance__row" hidden>
+          <input type="range" id="max-distance" aria-label="Furthest distance">
+          <output id="max-distance-value" for="max-distance"></output>
+        </div>
+        <p id="distance-note" class="note"></p>
+      </section>
+
       <section class="threshold">
         <label for="threshold" class="section-title">How close a fit?</label>
         <div class="threshold__row">

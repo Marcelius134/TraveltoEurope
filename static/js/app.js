@@ -19,6 +19,8 @@
     meta: null,
     filters: {},
     month: null,
+    origin: null, // "istanbul", "ankara" or "izmir" when a distance limit is on
+    maxKm: 2000,
     threshold: 70,
     scores: {},
     ranked: [],
@@ -84,8 +86,27 @@
     return window.matchMedia("(max-width: 820px)").matches;
   }
 
+  // True when anything is chosen that lights the map: a filter or a limit.
   function hasFilters() {
+    return hasPreferences() || hasLimits();
+  }
+
+  // The six filters only (temperature, coast and so on), without the limits.
+  function hasPreferences() {
     return Object.keys(state.filters).length > 0;
+  }
+
+  function hasLimits() {
+    return Boolean(state.origin);
+  }
+
+  function originLabel() {
+    const origin = state.meta.origins.find((item) => item.name === state.origin);
+    return origin ? origin.label : "";
+  }
+
+  function formatKm(km) {
+    return Math.round(km).toLocaleString("en-US") + " km";
   }
 
   function monthLabel() {
@@ -226,7 +247,12 @@
 
   function isMatch(id) {
     const result = state.scores[id];
-    return Boolean(result) && result.score !== null && result.score >= state.threshold;
+    return Boolean(result) && result.score !== null && result.score >= state.threshold && !isOutside(result);
+  }
+
+  // Outside a limit the region keeps its score but never lights up.
+  function isOutside(result) {
+    return Boolean(result && result.outside && result.outside.length > 0);
   }
 
   function glowStyle(feature) {
@@ -266,12 +292,16 @@
     if (isCompared(id)) box.append(h("span", { class: "map-tip__mark map-tip__mark--compare" }, "In your comparison"));
     if (isSavedRegion(id)) box.append(h("span", { class: "map-tip__mark map-tip__mark--saved" }, "Saved"));
     const result = state.scores[id];
-    if (hasFilters() && result) {
+    if (hasPreferences() && result) {
       if (result.score === null) {
         box.append(h("span", {}, "No data yet for " + missingLabels(result.missing)));
       } else {
         box.append(h("span", { class: "map-tip__score" }, result.score + "% fit"));
       }
+    }
+    if (state.origin && result && result.distance_km !== undefined) {
+      const tooFar = result.outside.includes("distance");
+      box.append(h("span", {}, formatKm(result.distance_km) + " from " + originLabel() + (tooFar ? ", past your limit" : "")));
     }
     return box;
   }
@@ -321,6 +351,11 @@
   const thresholdValue = document.getElementById("threshold-value");
   const resultsBox = document.getElementById("results");
   const clearButton = document.getElementById("clear-filters");
+  const originList = document.getElementById("origin-list");
+  const distanceRow = document.getElementById("distance-row");
+  const distanceInput = document.getElementById("max-distance");
+  const distanceValue = document.getElementById("max-distance-value");
+  const distanceNote = document.getElementById("distance-note");
 
   function renderFilters() {
     filterList.replaceChildren(
@@ -373,6 +408,44 @@
       : "No month chosen, so temperature and rainfall are for summer (June to August).";
   }
 
+  // ---------- Distance from Turkey ----------
+
+  function renderDistance() {
+    originList.replaceChildren(
+      ...state.meta.origins.map((origin) =>
+        h(
+          "button",
+          {
+            type: "button",
+            "data-origin": origin.name,
+            "aria-pressed": String(state.origin === origin.name),
+            onclick: () => toggleOrigin(origin.name),
+          },
+          origin.label
+        )
+      )
+    );
+    distanceRow.hidden = !state.origin;
+    distanceInput.value = state.maxKm;
+    distanceValue.textContent = formatKm(state.maxKm);
+    distanceNote.textContent = state.origin
+      ? "Regions further than " + formatKm(state.maxKm) + " from " + originLabel() +
+        " stay dark. Distances are in a straight line to the middle of each region."
+      : "Choose where you set off from to leave out regions that are too far away.";
+  }
+
+  function toggleOrigin(name) {
+    state.origin = state.origin === name ? null : name;
+    renderDistance();
+    runMatch();
+  }
+
+  distanceInput.addEventListener("input", () => {
+    state.maxKm = Number(distanceInput.value);
+    renderDistance();
+    runMatch();
+  });
+
   function toggleFilter(name, level) {
     if (state.filters[name] === level) delete state.filters[name];
     else state.filters[name] = level;
@@ -395,6 +468,12 @@
     });
     state.filters = known;
     state.month = Number.isInteger(choices.month) && choices.month >= 1 && choices.month <= 12 ? choices.month : null;
+    const knownOrigin = state.meta.origins.some((origin) => origin.name === choices.origin);
+    state.origin = knownOrigin ? choices.origin : null;
+    const distance = state.meta.distance;
+    if (Number.isFinite(choices.maxKm) && choices.maxKm >= distance.min && choices.maxKm <= distance.max) {
+      state.maxKm = Math.round(choices.maxKm / distance.step) * distance.step;
+    }
     const min = Number(thresholdInput.min);
     const max = Number(thresholdInput.max);
     if (Number.isFinite(choices.threshold) && choices.threshold >= min && choices.threshold <= max) {
@@ -404,6 +483,7 @@
     }
     renderFilters();
     renderMonths();
+    renderDistance();
     return runMatch();
   }
 
@@ -421,7 +501,9 @@
 
   clearButton.addEventListener("click", () => {
     state.filters = {};
+    state.origin = null;
     renderFilters();
+    renderDistance();
     runMatch();
   });
 
@@ -433,10 +515,15 @@
       state.ranked = [];
     } else {
       try {
+        const choices = { filters: state.filters, month: state.month };
+        if (state.origin) {
+          choices.origin = state.origin;
+          choices.max_km = state.maxKm;
+        }
         const data = await api("/api/match", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filters: state.filters, month: state.month }),
+          body: JSON.stringify(choices),
         });
         if (request !== matchRequest) return; // a newer choice replaced this one
         state.ranked = data.results;
@@ -467,7 +554,7 @@
       return;
     }
     const matched = state.ranked.filter((result) => isMatch(result.id));
-    const unknown = state.ranked.filter((result) => result.score === null);
+    const unknown = state.ranked.filter((result) => result.score === null && !isOutside(result));
     const nodes = [
       h(
         "p",
@@ -478,7 +565,9 @@
       ),
     ];
     if (matched.length === 0) {
-      nodes.push(h("p", { class: "results__hint" }, "Lower the fit, or drop a filter."));
+      nodes.push(
+        h("p", { class: "results__hint" }, state.origin ? "Lower the fit, drop a filter or allow a longer distance." : "Lower the fit, or drop a filter.")
+      );
     } else {
       nodes.push(
         h(
@@ -495,9 +584,16 @@
                   "span",
                   { class: "results__name" },
                   state.names[result.id].name,
-                  h("small", {}, state.names[result.id].country_name)
+                  h(
+                    "small",
+                    {},
+                    state.names[result.id].country_name,
+                    state.origin && hasPreferences() ? " · " + formatKm(result.distance_km) : ""
+                  )
                 ),
-                h("span", { class: "results__score" }, result.score + "%")
+                // With no filter chosen every region inside the limit is a 100% fit,
+                // so the distance says more.
+                h("span", { class: "results__score" }, hasPreferences() ? result.score + "%" : formatKm(result.distance_km))
               )
             )
           )
@@ -532,7 +628,7 @@
   sidebarToggle.addEventListener("click", () => setSidebarOpen(!sidebar.classList.contains("is-open")));
 
   function updateToggleLabel() {
-    const count = Object.keys(state.filters).length;
+    const count = Object.keys(state.filters).length + (state.origin ? 1 : 0);
     if (count === 0) {
       sidebarToggleLabel.textContent = "Filters";
       return;
@@ -675,6 +771,7 @@
     if (!hasFilters()) return null;
     const result = state.scores[region.id];
     if (!result) return null;
+    if (!hasPreferences()) return limitBlock(result);
     const filtersByName = {};
     state.meta.filters.forEach((filter) => {
       filtersByName[filter.name] = filter;
@@ -687,15 +784,19 @@
         h("p", { class: "note" }, "There is no data for " + missingLabels(result.missing) + " here.")
       );
     }
-    const lit = result.score >= state.threshold;
+    const lit = isMatch(region.id);
+    let why = null;
+    if (isOutside(result)) why = "Outside your limits, so it isn't lit.";
+    else if (!lit) why = "Below your " + state.threshold + "% line, so it isn't lit.";
     return h(
       "section",
       { class: "fit" + (lit ? "" : " fit--quiet") },
       h("p", { class: "fit__score" }, result.score + "% fit"),
-      !lit && h("p", { class: "note" }, "Below your " + state.threshold + "% line, so it isn't lit."),
+      why && h("p", { class: "note" }, why),
       h(
         "div",
         { class: "fit__rows" },
+        limitRows(result),
         Object.keys(result.matches).map((name) => {
           const filter = filtersByName[name];
           const wanted = filter.levels[state.filters[name]].toLowerCase();
@@ -710,6 +811,33 @@
         })
       )
     );
+  }
+
+  // The card's top block when only a limit is chosen: no score, just in or out.
+  function limitBlock(result) {
+    const inside = !isOutside(result);
+    return h(
+      "section",
+      { class: "fit" + (inside ? "" : " fit--quiet") },
+      h("p", { class: "fit__score" }, inside ? "Within your limits" : "Outside your limits"),
+      h("div", { class: "fit__rows" }, limitRows(result))
+    );
+  }
+
+  function limitRows(result) {
+    const rows = [];
+    if (state.origin && result.distance_km !== undefined) {
+      const tooFar = result.outside.includes("distance");
+      rows.push(
+        h(
+          "div",
+          { class: "fit__row" },
+          h("span", {}, "From " + originLabel() + ": " + formatKm(result.distance_km) + ", your limit is " + formatKm(state.maxKm)),
+          h("span", { class: tooFar ? "" : "is-ok" }, tooFar ? "too far" : "in reach")
+        )
+      );
+    }
+    return rows;
   }
 
   function glanceRow(level) {
@@ -822,7 +950,7 @@
 
   window.ET = {
     map, state, on, emit, h, svg, api, showStatus, openDrawer, closeDrawer, selectRegion, restyleRegions, focusOn, isNarrow,
-    layersById, hasFilters, isMatch, isCompared, toggleMonth, applyState, setBasemap, monthLabel, missingLabels, glanceRow,
+    layersById, hasFilters, hasPreferences, hasLimits, isMatch, isOutside, isCompared, formatKm, originLabel, toggleMonth, applyState, setBasemap, monthLabel, missingLabels, glanceRow,
   };
 
   async function start() {
@@ -838,6 +966,10 @@
         showStatus("The region data is missing. Run 'python -m scripts.build_data merge' in the project folder, then reload.");
       }
       state.threshold = meta.default_threshold;
+      distanceInput.min = meta.distance.min;
+      distanceInput.max = meta.distance.max;
+      distanceInput.step = meta.distance.step;
+      state.maxKm = meta.distance.default;
       thresholdInput.value = state.threshold;
       thresholdValue.textContent = state.threshold + "%";
       names.regions.forEach((region) => {
@@ -846,6 +978,7 @@
       addRegions(geojson);
       renderFilters();
       renderMonths();
+      renderDistance();
       renderResults();
       emit("ready", state);
     } catch (error) {
