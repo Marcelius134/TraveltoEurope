@@ -3,7 +3,7 @@
 Run locally with:  flask run   (or: python app.py)
 """
 from flask import Flask, jsonify, render_template, request
-
+from presets import get_presets, get_preset
 import matcher
 from store import Store
 from search import search_destinations
@@ -84,6 +84,22 @@ def create_app(store=None):
             return jsonify({"error": str(error)}), 400
         return jsonify({"results": results})
 
+
+
+    @app.get("/api/presets")
+    def preset_list():
+        """Return all predefined travel preference profiles."""
+        return jsonify({"presets": get_presets()})
+
+    @app.get("/api/presets/<preset_id>")
+    def preset_detail(preset_id):
+        """Return a travel preference profile by ID."""
+        preset = get_preset(preset_id)
+
+        if preset is None:
+            return jsonify({"error": "Preset not found."}), 404
+
+        return jsonify(preset)
 
     @app.get("/api/search")
     def search():
