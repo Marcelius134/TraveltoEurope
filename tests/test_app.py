@@ -267,3 +267,85 @@ def test_search_api_trims_whitespace(client):
     assert response.status_code == 200
     assert response.get_json()["query"] == "Paris"
     assert response.get_json()["results"][0]["name"] == "Paris"
+
+
+# ---------- Travel preference preset tests ----------
+
+
+def test_presets_list(client):
+    response = client.get("/api/presets")
+
+    assert response.status_code == 200
+    assert len(response.get_json()["presets"]) == 6
+
+
+def test_presets_list_structure(client):
+    response = client.get("/api/presets")
+    presets = response.get_json()["presets"]
+
+    for preset in presets:
+        assert "id" in preset
+        assert "name" in preset
+        assert "description" in preset
+        assert "icon" in preset
+        assert "filters" in preset
+
+
+def test_preset_beach_detail(client):
+    response = client.get("/api/presets/beach")
+
+    assert response.status_code == 200
+
+    data = response.get_json()
+
+    assert data["id"] == "beach"
+    assert data["name"] == "Beach Holiday"
+    assert data["filters"] == {
+        "temperature": "high",
+        "rainfall": "low",
+        "coast": "high",
+    }
+
+
+def test_preset_winter_detail(client):
+    response = client.get("/api/presets/winter")
+
+    assert response.status_code == 200
+    assert response.get_json()["filters"] == {
+        "temperature": "low",
+        "nature": "high",
+    }
+
+
+def test_preset_unknown_returns_404(client):
+    response = client.get("/api/presets/unknown")
+
+    assert response.status_code == 404
+    assert response.get_json()["error"] == "Preset not found."
+
+
+def test_all_preset_details(client):
+    presets = client.get("/api/presets").get_json()["presets"]
+
+    for preset in presets:
+        response = client.get("/api/presets/" + preset["id"])
+
+        assert response.status_code == 200
+        assert response.get_json() == preset
+
+
+def test_presets_compatible_with_match_api(client):
+    presets = client.get("/api/presets").get_json()["presets"]
+
+    for preset in presets:
+        response = client.post(
+            "/api/match",
+            json={
+                "filters": preset["filters"],
+                "month": 1 if preset["id"] == "winter" else None,
+            },
+        )
+
+        assert response.status_code == 200
+        assert "results" in response.get_json()
+        assert len(response.get_json()["results"]) > 0
