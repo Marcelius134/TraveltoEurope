@@ -182,3 +182,88 @@ def test_region_year_reports_bad_requests(client):
     assert client.post("/api/regions/ZZ99/year", json={"filters": {}}).status_code == 404
     assert client.post("/api/regions/ES61/year", json={"filters": {"weather": "high"}}).status_code == 400
     assert client.post("/api/regions/ES61/year", data="nonsense").status_code == 400
+
+def test_search_api_returns_cities(client):
+    response = client.get("/api/search?q=Paris")
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["query"] == "Paris"
+    assert body["results"][0]["name"] == "Paris"
+    assert body["results"][0]["type"] == "city"
+    assert body["results"][0]["country"] == "France"
+
+
+def test_search_api_returns_regions(client):
+    response = client.get("/api/search?q=Tuscany")
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["results"][0]["name"] == "Tuscany"
+    assert body["results"][0]["type"] == "region"
+
+
+def test_search_api_supports_alternative_names(client):
+    response = client.get("/api/search?q=Sevilla")
+
+    assert response.status_code == 200
+    assert response.get_json()["results"][0]["name"] == "Seville"
+
+
+def test_search_api_is_case_insensitive(client):
+    upper = client.get("/api/search?q=PARIS").get_json()
+    lower = client.get("/api/search?q=paris").get_json()
+
+    assert upper["results"] == lower["results"]
+
+
+def test_search_api_supports_accents(client):
+    response = client.get(
+        "/api/search",
+        query_string={"q": "München"}
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["results"][0]["name"] == "Munich"
+
+
+def test_search_api_empty_query(client):
+    response = client.get("/api/search")
+
+    assert response.status_code == 200
+    assert response.get_json()["results"] == []
+
+
+def test_search_api_unknown_destination(client):
+    response = client.get("/api/search?q=xyz123")
+
+    assert response.status_code == 200
+    assert response.get_json()["results"] == []
+
+
+def test_search_api_limits_results(client):
+    response = client.get("/api/search?q=a")
+
+    assert response.status_code == 200
+    assert len(response.get_json()["results"]) == 8
+
+
+def test_search_api_rejects_long_queries(client):
+    response = client.get(
+        "/api/search",
+        query_string={"q": "a" * 101}
+    )
+
+    assert response.status_code == 400
+    assert "error" in response.get_json()
+
+
+def test_search_api_trims_whitespace(client):
+    response = client.get(
+        "/api/search",
+        query_string={"q": "  Paris  "}
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["query"] == "Paris"
+    assert response.get_json()["results"][0]["name"] == "Paris"
