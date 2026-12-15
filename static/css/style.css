@@ -27,8 +27,8 @@
   --font-display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-ui: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
 
-  --sidebar-width: 336px;
-  --drawer-width: 380px;
+--sidebar-width: clamp(336px, 30vw, 420px);
+--drawer-width: 380px;
 }
 
 /* Warm theme: sunlit sand panels with dark ink. Chosen with the sun button. */

@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
-  <script>
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/presets.css') }}">
+ <script>
     // Apply the saved theme before the page paints, so it doesn't flash.
     try {
       if (localStorage.getItem("et-theme") === "warm") document.documentElement.dataset.theme = "warm";
@@ -103,7 +104,62 @@
   </div>
 </section>
 
-      <div id="filter-list" class="filters"></div>
+
+
+<section class="travel-presets" aria-labelledby="presets-title">
+
+    <details class="presets-disclosure" open>
+
+        <summary class="presets-header">
+            <span id="presets-title">
+                Travel Preferences
+            </span>
+
+            <span class="presets-chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24"
+                     width="18"
+                     height="18"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8">
+                    <path d="m6 9 6 6 6-6"/>
+                </svg>
+            </span>
+        </summary>
+
+        <p class="presets-description">
+            Pick a travel style or customize your filters.
+        </p>
+
+        <div id="preset-list"
+             class="preset-grid"
+             role="group"
+             aria-labelledby="presets-title">
+        </div>
+
+    </details>
+
+    <p id="preset-status"
+       class="preset-status"
+       role="status"
+       aria-live="polite">
+        Loading travel preferences...
+    </p>
+
+</section>
+
+<section class="custom-filters"
+         aria-labelledby="custom-filters-title">
+
+    <h2 id="custom-filters-title" class="section-title">
+        Customize Filters
+    </h2>
+
+    <div id="filter-list" class="filters"></div>
+
+</section>
+
+
 
       <section class="when" aria-labelledby="when-title">
         <h2 id="when-title" class="section-title">When are you going?</h2>
@@ -171,6 +227,7 @@
   <script src="{{ url_for('static', filename='js/compare.js') }}"></script>
   <script src="{{ url_for('static', filename='js/saved.js') }}"></script>
   <script src="{{ url_for('static', filename='js/share.js') }}"></script>
-<script src="{{ url_for('static', filename='js/search.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/search.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
 </body>
 </html>

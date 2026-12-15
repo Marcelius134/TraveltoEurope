@@ -14,6 +14,7 @@
   const state = {
     meta: null,
     filters: {},
+    presetId: null,
     month: null,
     threshold: 70,
     scores: {},
@@ -207,9 +208,12 @@
 
   function isMatch(id) {
     const result = state.scores[id];
-    return Boolean(result) && result.score !== null && result.score >= state.threshold;
-  }
 
+    return Boolean(result)
+        && result.eligible !== false
+        && result.score !== null
+        && result.score >= state.threshold;
+}
   function glowStyle(feature) {
     const score = state.scores[feature.properties.id].score;
     const span = Math.max(1, 100 - state.threshold);
@@ -348,11 +352,17 @@
   }
 
   function toggleFilter(name, level) {
-    if (state.filters[name] === level) delete state.filters[name];
-    else state.filters[name] = level;
+    state.presetId = null;
+
+    if (state.filters[name] === level) {
+        delete state.filters[name];
+    } else {
+        state.filters[name] = level;
+    }
+
     renderFilters();
     runMatch();
-  }
+}
 
   function toggleMonth(month) {
     state.month = state.month === month ? null : month;
@@ -361,25 +371,52 @@
   }
 
   // Set several choices at once, for example from a shared link. Unknown names are ignored.
-  function applyState(choices) {
+ function applyState(choices) {
     const known = {};
+
     state.meta.filters.forEach((filter) => {
-      const level = choices.filters && choices.filters[filter.name];
-      if (["low", "medium", "high"].includes(level)) known[filter.name] = level;
+        const level =
+            choices.filters && choices.filters[filter.name];
+
+        if (["low", "medium", "high"].includes(level)) {
+            known[filter.name] = level;
+        }
     });
+
     state.filters = known;
-    state.month = Number.isInteger(choices.month) && choices.month >= 1 && choices.month <= 12 ? choices.month : null;
+
+    state.presetId =
+        typeof choices.presetId === "string"
+            ? choices.presetId
+            : null;
+
+    state.month =
+        Number.isInteger(choices.month) &&
+        choices.month >= 1 &&
+        choices.month <= 12
+            ? choices.month
+            : null;
+
     const min = Number(thresholdInput.min);
     const max = Number(thresholdInput.max);
-    if (Number.isFinite(choices.threshold) && choices.threshold >= min && choices.threshold <= max) {
-      state.threshold = Math.round(choices.threshold / 5) * 5;
-      thresholdInput.value = state.threshold;
-      thresholdValue.textContent = state.threshold + "%";
+
+    if (
+        Number.isFinite(choices.threshold) &&
+        choices.threshold >= min &&
+        choices.threshold <= max
+    ) {
+        state.threshold =
+            Math.round(choices.threshold / 5) * 5;
+
+        thresholdInput.value = state.threshold;
+        thresholdValue.textContent = state.threshold + "%";
     }
+
     renderFilters();
     renderMonths();
+
     return runMatch();
-  }
+}
 
   thresholdInput.addEventListener("input", () => {
     state.threshold = Number(thresholdInput.value);
@@ -395,41 +432,81 @@
 
   clearButton.addEventListener("click", () => {
     state.filters = {};
+    state.presetId = null;
+
     renderFilters();
     runMatch();
-  });
+});
 
-  let matchRequest = 0;
-  async function runMatch() {
+  
+let matchRequest = 0;
+
+async function runMatch() {
     const request = ++matchRequest;
+
     if (!hasFilters()) {
-      state.scores = {};
-      state.ranked = [];
-    } else {
-      try {
-        const data = await api("/api/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filters: state.filters, month: state.month }),
-        });
-        if (request !== matchRequest) return; // a newer choice replaced this one
-        state.ranked = data.results;
         state.scores = {};
-        data.results.forEach((result) => {
-          state.scores[result.id] = result;
-        });
+        state.ranked = [];
         showStatus("");
-      } catch (error) {
-        showStatus("Couldn't score the regions. " + error.message);
-        return;
-      }
+    } else {
+        try {
+            const data = await api("/api/match", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    filters: state.filters,
+                    month: state.month,
+                    preset_id: state.presetId
+                })
+            });
+
+            if (request !== matchRequest) return;
+
+            state.ranked = data.results;
+            state.scores = {};
+
+            data.results.forEach((result) => {
+                state.scores[result.id] = result;
+            });
+
+            showStatus("");
+
+        } catch (error) {
+            if (request !== matchRequest) return;
+
+            state.scores = {};
+            state.ranked = [];
+
+            restyleRegions();
+            renderResults();
+            emit("match:updated", state);
+
+            showStatus(
+                "Couldn't score the regions. " + error.message
+            );
+
+            if (state.selected && state.view === "region") {
+                selectRegion(state.selected, {
+                    keepView: true
+                });
+            }
+
+            return;
+        }
     }
+
     restyleRegions(true);
     renderResults();
     emit("match:updated", state);
-    // Keep an open region card in step with the new filters or month.
-    if (state.selected && state.view === "region") selectRegion(state.selected, { keepView: true });
-  }
+
+    if (state.selected && state.view === "region") {
+        selectRegion(state.selected, {
+            keepView: true
+        });
+    }
+}
 
   function renderResults() {
     clearButton.hidden = !hasFilters();
