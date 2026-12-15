@@ -1,7 +1,6 @@
 # Status
 
-Last updated: 16 November 2026
-
+Last updated: 15 December 2026
 ## Done and working
 
 - Flask app with a JSON API
@@ -19,7 +18,21 @@ Last updated: 16 November 2026
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
-- 98 tests without a browser and 20 in a real browser
+- 129 passing automated Python tests, including 31 new destination search tests; 1 skipped
+- 20 existing browser tests
+- Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
+
+- Region and city search with autocomplete suggestions
+- Search results display destination names, countries and destination types
+- Up to eight suggestions, with regions listed before cities
+- Case-insensitive and accent-insensitive destination search
+- Alternative destination names, such as Sevilla/Seville and München/Munich
+- Keyboard navigation using Arrow Up, Arrow Down, Enter and Escape
+- Direct map navigation from search results
+- Responsive search interface compatible with night and warm themes
+- Client-side search with destination data loaded once by the search module
+- Flask destination search endpoint (`/api/search`)
+
 
 ## Works, but on estimates until the data build has been run
 
@@ -55,6 +68,8 @@ The 46 regions and 14 cities with hand-written content are listed in `data/curat
 - The app needs internet for the base map and the fonts. Without it the panels and outlines still work on an empty background.
 - Built for a laptop screen. An early phone layout is still in the stylesheet, but compare, saved places and the tray were not designed or tested for it.
 - The README screenshots were taken without map tiles, so their background is empty.
+- Alternative destination names are supported through a predefined alias list.
+- The Python API and client-side search currently maintain separate matching implementations.
 
 ## What to do next
 
