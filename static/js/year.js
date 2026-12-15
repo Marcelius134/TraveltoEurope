@@ -68,7 +68,10 @@
       data = await api("/api/regions/" + regionId + "/year", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filters: state.filters }),
+        body: JSON.stringify({
+  filters: state.filters,
+  preset_id: state.presetId ?? null,
+}),
       });
     } catch (error) {
       section.replaceChildren(h("h3", {}, "Best months"), h("p", { class: "fineprint" }, "Couldn't work out the best months. " + error.message));

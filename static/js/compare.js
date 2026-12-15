@@ -247,7 +247,10 @@
             year = await api("/api/regions/" + id + "/year", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ filters: state.filters }),
+              body: JSON.stringify({
+  filters: state.filters,
+  preset_id: state.presetId ?? null,
+}),
             });
           }
           return { region, year };
