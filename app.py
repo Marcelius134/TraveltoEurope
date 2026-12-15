@@ -6,7 +6,7 @@ from flask import Flask, jsonify, render_template, request
 
 import matcher
 from store import Store
-
+from search import search_destinations
 
 def city_brief(city):
     """The few fields the map and the city lists need."""
@@ -83,6 +83,25 @@ def create_app(store=None):
         except matcher.FilterError as error:
             return jsonify({"error": str(error)}), 400
         return jsonify({"results": results})
+
+
+    @app.get("/api/search")
+    def search():
+        """Search European regions and cities by name."""
+        query = request.args.get("q", "").strip()
+
+        if len(query) > 100:
+            return jsonify({
+                "error": "Search query must not exceed 100 characters."
+            }), 400
+
+        results = search_destinations(store, query)
+
+        return jsonify({
+            "query": query,
+            "results": results,
+        })
+
 
     @app.get("/api/regions")
     def region_list():
