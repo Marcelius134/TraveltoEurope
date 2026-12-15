@@ -2,7 +2,12 @@
 """Tests for predefined travel preference profiles."""
 
 import pytest
-
+from presets import (
+    is_valid_month,
+    is_month_compatible,
+    resolve_preset_month,
+    get_season_status,
+)
 from presets import get_presets, get_preset, get_preset_filters
 
 
@@ -94,12 +99,12 @@ def test_beach_filters():
         "coast": "high",
     }
 
-
 def test_nature_filters():
     assert get_preset_filters("nature") == {
         "temperature": "medium",
         "nature": "high",
         "crowd": "low",
+        "rainfall": "low",
     }
 
 
@@ -107,12 +112,14 @@ def test_cultural_filters():
     assert get_preset_filters("cultural") == {
         "temperature": "medium",
         "historic": "high",
+        "rainfall": "low",
     }
-
-
+    
 def test_quiet_filters():
     assert get_preset_filters("quiet") == {
         "crowd": "low",
+        "temperature": "medium",
+        "rainfall": "low",
     }
 
 
@@ -158,3 +165,116 @@ def test_presets_have_distinct_filter_configurations():
     ]
 
     assert len(configurations) == len(set(configurations))
+
+
+# ---------- Seasonal compatibility tests ----------
+
+
+def test_presets_have_seasonal_information():
+    for preset in get_presets():
+        assert "recommended_months" in preset
+        assert "default_month" in preset
+        assert "season_label" in preset
+
+
+def test_recommended_months_are_valid():
+    for preset in get_presets():
+        assert preset["recommended_months"]
+        assert all(
+            is_valid_month(month)
+            for month in preset["recommended_months"]
+        )
+
+
+def test_default_month_is_recommended():
+    for preset in get_presets():
+        month = preset["default_month"]
+
+        if month is not None:
+            assert month in preset["recommended_months"]
+
+
+@pytest.mark.parametrize("month", range(1, 13))
+def test_valid_month(month):
+    assert is_valid_month(month)
+
+
+@pytest.mark.parametrize(
+    "month", [0, 13, -1, None, "8", 1.5, True]
+)
+def test_invalid_month(month):
+    assert not is_valid_month(month)
+
+
+@pytest.mark.parametrize("month", [12, 1, 2])
+def test_winter_compatible_months(month):
+    assert is_month_compatible("winter", month)
+
+
+@pytest.mark.parametrize("month", [6, 7, 8])
+def test_winter_incompatible_months(month):
+    assert not is_month_compatible("winter", month)
+
+
+@pytest.mark.parametrize("month", [6, 7, 8, 9])
+def test_beach_compatible_months(month):
+    assert is_month_compatible("beach", month)
+
+
+def test_winter_changes_august_to_january():
+    assert resolve_preset_month("winter", 8) == 1
+
+
+def test_winter_preserves_february():
+    assert resolve_preset_month("winter", 2) == 2
+
+
+def test_beach_changes_january_to_july():
+    assert resolve_preset_month("beach", 1) == 7
+
+
+def test_beach_preserves_august():
+    assert resolve_preset_month("beach", 8) == 8
+
+
+def test_nature_uses_default_month():
+    assert resolve_preset_month("nature", None) == 5
+
+
+@pytest.mark.parametrize(
+    "preset_id", ["cultural", "quiet", "balanced"]
+)
+def test_all_year_presets_preserve_month(preset_id):
+    assert resolve_preset_month(preset_id, 10) == 10
+
+
+def test_all_year_preset_without_month():
+    assert resolve_preset_month("balanced", None) is None
+
+
+def test_unknown_preset_month():
+    assert resolve_preset_month("unknown", 8) is None
+
+
+def test_unknown_preset_compatibility():
+    assert not is_month_compatible("unknown", 8)
+
+
+def test_season_status_compatible():
+    assert get_season_status("winter", 12) == "compatible"
+
+
+def test_season_status_outside_season():
+    assert get_season_status("winter", 8) == "outside_season"
+
+
+def test_season_status_no_month():
+    assert get_season_status("winter", None) == "no_month"
+
+
+def test_season_status_invalid_month():
+    assert get_season_status("winter", 13) == "invalid_month"
+
+
+def test_season_status_unknown_preset():
+    assert get_season_status("unknown", 8) is None
