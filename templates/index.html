@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Marcellus&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
   <script>
     // Apply the saved theme before the page paints, so it doesn't flash.
     try {
@@ -45,6 +46,62 @@
         </div>
         <p class="lead">Choose what you want from a trip. The regions that fit light up.</p>
       </header>
+
+
+
+<section class="destination-search" aria-labelledby="search-title">
+  <h2 id="search-title" class="section-title">
+    Find a destination
+  </h2>
+
+  <div class="destination-search__field">
+    <svg viewBox="0 0 24 24" width="20" height="20"
+         fill="none" stroke="currentColor"
+         stroke-width="1.8" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="m16 16 5 5"></path>
+    </svg>
+
+    <input
+      type="text"
+      id="destination-search-input"
+      placeholder="Search cities or regions..."
+      aria-label="Search cities or regions"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls="destination-search-results"
+      autocomplete="off"
+      maxlength="100"
+    >
+
+    <button
+      type="button"
+      id="destination-search-clear"
+      class="destination-search__clear"
+      aria-label="Clear search"
+      hidden
+    >×</button>
+  </div>
+
+  <div id="destination-search-panel"
+       class="destination-search__panel" hidden>
+
+    <ul id="destination-search-results"
+        class="destination-search__results"
+        role="listbox"
+        aria-label="Destination suggestions">
+    </ul>
+
+    <p id="destination-search-message"
+       class="destination-search__message"
+       role="status"></p>
+
+    <div class="destination-search__hint">
+      ↑ ↓ Navigate · Enter Select · Esc Close
+    </div>
+  </div>
+</section>
 
       <div id="filter-list" class="filters"></div>
 
@@ -114,5 +171,6 @@
   <script src="{{ url_for('static', filename='js/compare.js') }}"></script>
   <script src="{{ url_for('static', filename='js/saved.js') }}"></script>
   <script src="{{ url_for('static', filename='js/share.js') }}"></script>
+<script src="{{ url_for('static', filename='js/search.js') }}"></script>
 </body>
 </html>
