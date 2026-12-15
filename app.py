@@ -129,7 +129,7 @@ def create_app(store=None):
             "region_count": len(store.regions),
         })
 
-    
+
     @app.post("/api/match")
     def match():
         body = request.get_json(silent=True)
@@ -280,7 +280,7 @@ def create_app(store=None):
             )
         )
 
-    
+
     @app.post("/api/regions/<region_id>/year")
     def region_year(region_id):
         """Calculate monthly suitability for filters or a preset."""

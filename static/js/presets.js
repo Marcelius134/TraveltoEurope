@@ -308,7 +308,7 @@
 
             if (
                 version !== seasonVersion ||
-                 ET.state.presetId !== preset.id ||               
+                 ET.state.presetId !== preset.id ||
                  (ET.state.month ?? null) !== selectedMonth
             ) {
                 return;
@@ -333,7 +333,7 @@
 
     // ---------- Synchronization ----------
 
-   
+
 async function syncSelection() {
     if (applyingPreset) return;
 
@@ -377,7 +377,7 @@ async function syncSelection() {
 
     // ---------- Apply a travel preset ----------
 
-    
+
 async function applyPreset(preset) {
     const version = ++requestVersion;
 

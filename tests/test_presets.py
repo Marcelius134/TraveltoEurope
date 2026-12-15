@@ -114,7 +114,7 @@ def test_cultural_filters():
         "historic": "high",
         "rainfall": "low",
     }
-    
+
 def test_quiet_filters():
     assert get_preset_filters("quiet") == {
         "crowd": "low",
