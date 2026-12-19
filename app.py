@@ -3,7 +3,7 @@
 
 Run locally with: flask run (or: python app.py)
 """
-
+from comparison_pdf import generate_comparison_pdf
 from flask import Flask, jsonify, render_template, request, Response
 import matcher
 import preset_matcher
@@ -213,7 +213,45 @@ def create_app(store=None):
             },
         )
 
+    @app.post("/api/compare/export/pdf")
+    def compare_export_pdf():
+        body = request.get_json(silent=True)
 
+        if not isinstance(body, dict):
+            return jsonify({
+                "error": "Send a valid JSON object."
+            }), 400
+
+        try:
+            filters, month, preset_id = validate_preset_request(body)
+
+            content = generate_comparison_pdf(
+                store=store,
+                region_ids=body.get("region_ids"),
+                filters=filters,
+                month=month,
+                threshold=body.get(
+                    "threshold",
+                    matcher.DEFAULT_THRESHOLD,
+                ),
+                preset_id=preset_id,
+            )
+
+        except (ValueError, TypeError) as error:
+            return jsonify({
+                "error": str(error)
+            }), 400
+
+        return Response(
+            content,
+            content_type="application/pdf",
+            headers={
+                "Content-Disposition":
+                    'attachment; filename="europe-travel-comparison.pdf"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     # ---------- Travel preference presets ----------
 
