@@ -7,6 +7,7 @@ from comparison_pdf import generate_comparison_pdf
 from flask import Flask, jsonify, render_template, request, Response
 import matcher
 import preset_matcher
+import trip_planner as planner
 from store import Store
 from comparison_export import generate_comparison_csv
 from search import search_destinations
@@ -448,6 +449,314 @@ def create_app(store=None):
             "country_name": region.get("country_name", ""),
             "places": store.places_in(city["id"]),
         })
+
+    # ---------- Personal Trip Planner ----------
+
+    def trip_request():
+        """Read and validate a JSON request body."""
+
+        body = request.get_json(silent=True)
+
+        if not isinstance(body, dict):
+            raise planner.TripPlannerError(
+                "Send a valid JSON object."
+            )
+
+        return body
+
+    def trip_response(trip, status=200):
+        """Return a validated trip and its current statistics."""
+
+        validated = planner.validate_trip(store, trip)
+
+        return jsonify({
+            "trip": validated,
+            "summary": planner.get_trip_summary(validated),
+        }), status
+
+    def trip_error(error):
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+    # ---------- Create trip ----------
+
+    @app.post("/api/trips/create")
+    def trip_create():
+
+        try:
+            body = trip_request()
+
+            trip = planner.create_trip(
+                name=body.get("name"),
+                start_date=body.get("start_date"),
+                end_date=body.get("end_date"),
+                notes=body.get("notes", ""),
+            )
+
+            return trip_response(trip, 201)
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Validate trip ----------
+
+    @app.post("/api/trips/validate")
+    def trip_validate():
+
+        try:
+            body = trip_request()
+
+            return trip_response(
+                body.get("trip")
+            )
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Update trip ----------
+
+    @app.post("/api/trips/update")
+    def trip_update():
+
+        try:
+            body = trip_request()
+
+            trip = planner.validate_trip(
+                store, body.get("trip")
+            )
+
+            if "name" in body:
+                trip = planner.rename_trip(
+                    trip, body["name"]
+                )
+
+            if "start_date" in body or "end_date" in body:
+
+                trip = planner.update_trip_dates(
+                    trip,
+                    body.get(
+                        "start_date", trip["start_date"]
+                    ),
+                    body.get(
+                        "end_date", trip["end_date"]
+                    ),
+                    allow_discard=body.get(
+                        "allow_discard", False
+                    ),
+                )
+
+            if "notes" in body:
+                trip = planner.update_trip_notes(
+                    trip, body["notes"]
+                )
+
+            return trip_response(trip)
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Destination management ----------
+
+    @app.post("/api/trips/destination")
+    def trip_destination():
+
+        try:
+            body = trip_request()
+
+            trip = planner.validate_trip(
+                store, body.get("trip")
+            )
+
+            action = body.get("action")
+            day = body.get("day_number")
+            kind = body.get("kind")
+            destination_id = body.get("destination_id")
+
+            if action == "add":
+
+                trip = planner.add_destination(
+                    store,
+                    trip,
+                    day,
+                    kind,
+                    destination_id,
+                )
+
+            elif action == "remove":
+
+                trip = planner.remove_destination(
+                    trip,
+                    day,
+                    kind,
+                    destination_id,
+                )
+
+            elif action == "move":
+
+                trip = planner.move_destination(
+                    store,
+                    trip,
+                    body.get("from_day"),
+                    body.get("to_day"),
+                    kind,
+                    destination_id,
+                )
+
+            elif action == "reorder":
+
+                trip = planner.reorder_destination(
+                    trip,
+                    day,
+                    body.get("old_position"),
+                    body.get("new_position"),
+                )
+
+            else:
+                raise planner.TripPlannerError(
+                    "Unknown destination action."
+                )
+
+            return trip_response(trip)
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Activity management ----------
+
+    @app.post("/api/trips/activity")
+    def trip_activity():
+
+        try:
+            body = trip_request()
+
+            trip = planner.validate_trip(
+                store, body.get("trip")
+            )
+
+            action = body.get("action")
+            day = body.get("day_number")
+            kind = body.get("kind")
+            destination_id = body.get("destination_id")
+
+            if action == "add":
+
+                trip = planner.add_activity(
+                    trip,
+                    day,
+                    kind,
+                    destination_id,
+                    body.get("activity"),
+                )
+
+            elif action == "remove":
+
+                trip = planner.remove_activity(
+                    trip,
+                    day,
+                    kind,
+                    destination_id,
+                    body.get("activity_index"),
+                )
+
+            else:
+                raise planner.TripPlannerError(
+                    "Unknown activity action."
+                )
+
+            return trip_response(trip)
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Notes management ----------
+
+    @app.post("/api/trips/notes")
+    def trip_notes():
+
+        try:
+            body = trip_request()
+
+            trip = planner.validate_trip(
+                store, body.get("trip")
+            )
+
+            scope = body.get("scope")
+            notes = body.get("notes")
+
+            if scope == "trip":
+
+                trip = planner.update_trip_notes(
+                    trip, notes
+                )
+
+            elif scope == "day":
+
+                trip = planner.update_day_notes(
+                    trip,
+                    body.get("day_number"),
+                    notes,
+                )
+
+            elif scope == "destination":
+
+                trip = planner.update_destination_notes(
+                    trip,
+                    body.get("day_number"),
+                    body.get("kind"),
+                    body.get("destination_id"),
+                    notes,
+                )
+
+            else:
+                raise planner.TripPlannerError(
+                    "Unknown notes scope."
+                )
+
+            return trip_response(trip)
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Trip statistics ----------
+
+    @app.post("/api/trips/summary")
+    def trip_summary():
+
+        try:
+            body = trip_request()
+
+            trip = planner.validate_trip(
+                store, body.get("trip")
+            )
+
+            return jsonify({
+                "summary": planner.get_trip_summary(trip)
+            })
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
+    # ---------- Validate saved trips ----------
+
+    @app.post("/api/trips/validate-saved")
+    def trip_validate_saved():
+
+        try:
+            body = trip_request()
+
+            trips = planner.validate_saved_trips(
+                store, body.get("trips")
+            )
+
+            return jsonify({
+                "trips": trips,
+                "count": len(trips),
+            })
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
+
 
     # ---------- Error handlers ----------
 
