@@ -4,11 +4,11 @@
 Run locally with: flask run (or: python app.py)
 """
 
-from flask import Flask, jsonify, render_template, request
-
+from flask import Flask, jsonify, render_template, request, Response
 import matcher
 import preset_matcher
 from store import Store
+from comparison_export import generate_comparison_csv
 from search import search_destinations
 from presets import (
     get_presets,
@@ -164,6 +164,56 @@ def create_app(store=None):
             }), 400
 
         return jsonify({"results": results})
+
+    # ---------- Comparison CSV export ----------
+
+    @app.post("/api/compare/export")
+    def compare_export():
+        """Download selected destination comparisons as CSV."""
+
+        body = request.get_json(silent=True)
+
+        if not isinstance(body, dict):
+            return jsonify({
+                "error": "Send a valid JSON object."
+            }), 400
+
+        try:
+            filters, month, preset_id = (
+                validate_preset_request(body)
+            )
+
+            content = generate_comparison_csv(
+                store=store,
+                region_ids=body.get("region_ids"),
+                filters=filters,
+                month=month,
+                threshold=body.get(
+                    "threshold",
+                    matcher.DEFAULT_THRESHOLD,
+                ),
+                preset_id=preset_id,
+            )
+
+        except (ValueError, TypeError) as error:
+            return jsonify({
+                "error": str(error)
+            }), 400
+
+        return Response(
+            content.encode("utf-8"),
+            content_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": (
+                    'attachment; '
+                    'filename="europe-travel-comparison.csv"'
+                ),
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+
 
     # ---------- Travel preference presets ----------
 
