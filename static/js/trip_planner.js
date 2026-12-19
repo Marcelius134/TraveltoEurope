@@ -20,7 +20,7 @@
 
     // ---------- State ----------
 
-    
+
     const plannerState = {
         isOpen: false,
         trips: [],
