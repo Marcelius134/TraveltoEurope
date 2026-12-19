@@ -15,6 +15,14 @@
   const panel = document.getElementById("compare");
   const panelBody = document.getElementById("compare-body");
   const panelTitle = document.getElementById("compare-title");
+  const exportStatus = document.getElementById("compare-export-status");
+
+  const exportPdfButton = document.getElementById("compare-export-pdf");
+const exportPdfLabel = document.getElementById("compare-export-pdf-label");
+
+let isExporting = false;
+let activeExportFormat = null;
+  let exportStatusTimer = null;
 
   const ICON =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -37,6 +45,7 @@
     if (state.compare.length < 2 && state.compareOpen) closeCompare();
     renderTray();
     if (state.compareOpen) renderCompare();
+    updateExportButton();
     emit("compare:changed", { ids: state.compare });
   }
 
@@ -271,9 +280,193 @@
     );
   }
 
+
+// ---------- Comparison CSV export ----------
+
+function updateExportButton() {
+    const canExport =
+        state.compareOpen &&
+        state.compare.length >= 2 &&
+        state.compare.length <= 3;
+
+    exportPdfButton.disabled = !canExport || isExporting;
+
+    exportPdfButton.classList.toggle(
+        "is-exporting",
+        isExporting
+    );
+
+    exportPdfButton.setAttribute(
+        "aria-busy",
+        String(isExporting)
+    );
+
+    exportPdfLabel.textContent = isExporting
+        ? "Exporting..."
+        : "Export PDF";
+}
+
+function clearExportStatus() {
+  clearTimeout(exportStatusTimer);
+
+  exportStatus.textContent = "";
+  exportStatus.hidden = true;
+
+  exportStatus.classList.remove(
+    "is-success",
+    "is-error"
+  );
+}
+
+function showExportStatus(message, type) {
+  clearExportStatus();
+
+  exportStatus.textContent = message;
+  exportStatus.hidden = false;
+
+  exportStatus.classList.add(`is-${type}`);
+
+  exportStatusTimer = setTimeout(
+    clearExportStatus,
+    6000
+  );
+}
+
+
+async function downloadComparison(format = "csv") {
+    if (
+        isExporting ||
+        !state.compareOpen ||
+        state.compare.length < 2 ||
+        state.compare.length > 3
+    ) {
+        return;
+    }
+
+    const formats = {
+        csv: {
+            endpoint: "/api/compare/export",
+            contentType: "text/csv",
+            filename: "europe-travel-comparison.csv"
+        },
+        pdf: {
+            endpoint: "/api/compare/export/pdf",
+            contentType: "application/pdf",
+            filename: "europe-travel-comparison.pdf"
+        }
+    };
+
+    const config = formats[format];
+
+    if (!config) {
+        return;
+    }
+
+    const payload = {
+        region_ids: [...state.compare],
+        filters: { ...state.filters },
+        month: state.month ?? null,
+        threshold: state.threshold,
+        preset_id: state.presetId ?? null
+    };
+
+    isExporting = true;
+    activeExportFormat = format;
+
+    clearExportStatus();
+    updateExportButton();
+
+    try {
+        const response = await fetch(config.endpoint, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": config.contentType
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json()
+                .catch(() => null);
+
+            throw new Error(
+                errorData?.error ||
+                "Could not export the comparison."
+            );
+        }
+
+        const contentType =
+            response.headers.get("Content-Type") || "";
+
+        if (!contentType.includes(config.contentType)) {
+            throw new Error(
+                "The server returned an unexpected file type."
+            );
+        }
+
+        const blob = await response.blob();
+
+        if (blob.size === 0) {
+            throw new Error(
+                "The generated file is empty."
+            );
+        }
+
+        const downloadUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = downloadUrl;
+        link.download = config.filename;
+
+        document.body.appendChild(link);
+
+        link.click();
+        link.remove();
+
+        setTimeout(() => {
+            URL.revokeObjectURL(downloadUrl);
+        }, 1000);
+
+        if (state.compareOpen) {
+            showExportStatus(
+                `Your ${format.toUpperCase()} download has started.`,
+                "success"
+            );
+        }
+
+    } catch (error) {
+        console.error(
+            `${format.toUpperCase()} export failed:`,
+            error
+        );
+
+        if (state.compareOpen) {
+            showExportStatus(
+                error.message ||
+                "Export failed. Please try again.",
+                "error"
+            );
+        }
+
+    } finally {
+        isExporting = false;
+        activeExportFormat = null;
+
+        updateExportButton();
+    }
+}
+
+exportPdfButton.addEventListener("click", () => {
+    downloadComparison("pdf");
+});
+
   function openCompare() {
     if (state.compare.length < 2) return;
     state.compareOpen = true;
+    clearExportStatus();
+    updateExportButton();
     panel.hidden = false;
     panelBody.replaceChildren();
     renderTray();
@@ -285,6 +478,8 @@
   function closeCompare() {
     if (!state.compareOpen) return;
     state.compareOpen = false;
+    clearExportStatus();
+    updateExportButton();
     panel.hidden = true;
     renderTray();
     emit("compare:changed", { ids: state.compare });

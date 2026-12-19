@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
  <link rel="stylesheet" href="{{ url_for('static', filename='css/presets.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/comparison_export.css') }}">
  <script>
     // Apply the saved theme before the page paints, so it doesn't flash.
     try {
@@ -207,15 +208,77 @@
 
   <div id="compare-tray" class="tray" role="region" aria-label="Regions to compare" hidden></div>
 
-  <section id="compare" class="compare" role="dialog" aria-labelledby="compare-title" hidden>
-    <header class="compare__head">
-      <h2 id="compare-title" class="compare__title" tabindex="-1">Compare regions</h2>
-      <button type="button" id="compare-close" class="icon-button" aria-label="Close the comparison">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+
+<section id="compare" class="compare" role="dialog" aria-labelledby="compare-title" hidden>
+  <header class="compare__head">
+
+    <h2 id="compare-title" class="compare__title" tabindex="-1">
+      Compare regions
+    </h2>
+
+    <div class="compare__actions">
+
+
+      <button
+    type="button"
+    id="compare-export-pdf"
+    class="compare-export compare-export--pdf"
+    aria-label="Download comparison as PDF"
+    title="Download a formatted PDF comparison report"
+    disabled
+>
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <path d="M14 2v6h6"/>
+        <path d="M12 11v6"/>
+        <path d="m9 14 3 3 3-3"/>
+    </svg>
+
+    <span id="compare-export-pdf-label">
+        Export PDF
+    </span>
+</button>
+
+      <button
+        type="button"
+        id="compare-close"
+        class="icon-button"
+        aria-label="Close the comparison"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M6 6l12 12M18 6L6 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+        </svg>
       </button>
-    </header>
-    <div id="compare-body" class="compare__body"></div>
-  </section>
+
+    </div>
+  </header>
+
+  <div
+    id="compare-export-status"
+    class="compare-export-status"
+    role="status"
+    aria-live="polite"
+    hidden
+  ></div>
+
+  <div id="compare-body" class="compare__body"></div>
+</section>
 
   <p id="status" class="status" role="status" hidden></p>
 
