@@ -8,6 +8,7 @@ from flask import Flask, jsonify, render_template, request, Response
 import matcher
 import preset_matcher
 import trip_planner as planner
+from trip_planner_pdf import generate_trip_pdf
 from store import Store
 from comparison_export import generate_comparison_csv
 from search import search_destinations
@@ -738,6 +739,33 @@ def create_app(store=None):
             return trip_error(error)
 
     # ---------- Validate saved trips ----------
+
+
+    @app.post("/api/trips/export/pdf")
+    def export_trip_pdf():
+        """Download a personal travel itinerary as PDF."""
+
+        try:
+            body = trip_request()
+
+            pdf = generate_trip_pdf(
+                store,
+                body.get("trip")
+            )
+
+            return Response(
+                pdf,
+                mimetype="application/pdf",
+                headers={
+                    "Content-Disposition":
+                        'attachment; filename="europe-travel-itinerary.pdf"',
+                    "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        except planner.TripPlannerError as error:
+            return trip_error(error)
 
     @app.post("/api/trips/validate-saved")
     def trip_validate_saved():
