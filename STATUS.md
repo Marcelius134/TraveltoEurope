@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 15 December 2026
+Last updated: 19 December 2026
 ## Done and working
 
 - Flask app with a JSON API
@@ -18,7 +18,7 @@ Last updated: 15 December 2026
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
-- 344 passing automated Python tests, including 31 destination search tests and 215 additional travel preference preset tests; 1 skipped
+-- 692 passing automated Python tests, including 31 destination search tests, 215 travel preference preset tests and 348 comparison export tests; 1 skipped
 - 20 existing browser tests
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
 
@@ -80,6 +80,67 @@ The updated algorithm produces more season-sensitive rankings.
 Ranking diversity is a diagnostic metric, not an independently
 validated measure of recommendation accuracy.
 
+
+### Destination Comparison Export
+
+- Python-based CSV and PDF report generation
+- Export support for two or three selected regions
+- Reports preserve the selected travel profile, month,
+  manual filters and fit threshold
+- Shared matching calculations with the existing recommendation system
+- Match scores, eligibility status and recommended travel months
+- Temperature, rainfall, coast, nature, historic feel and crowd indicators
+- Explicit handling of missing climate and destination data
+- CSV formula injection protection
+- UTF-8 CSV encoding with BOM
+- Flask CSV export endpoint (`/api/compare/export`)
+- Flask PDF export endpoint (`/api/compare/export/pdf`)
+- PDF generation using ReportLab
+- Landscape PDF layout with EuropeTravel branding
+- Colour-coded suitability scores and progress bars
+- Compact destination comparison table
+- Separate destination guide with descriptions,
+  highlights and main cities
+- Automatic page numbering and controlled page breaks
+- Responsive Export PDF button in the comparison interface
+- Download progress, success and error notifications
+- Protection against repeated export requests during downloads
+- CSV backend retained for compatibility
+- PDF is the only export format exposed in the user interface
+
+### Comparison Export Testing
+
+| Test category | Passing tests |
+|---|---:|
+| CSV unit tests | 89 |
+| CSV API integration tests | 75 |
+| PDF unit tests | 97 |
+| PDF API integration tests | 87 |
+| Total additional tests | 348 |
+
+Automated testing covers:
+
+- Two-region and three-region reports
+- All six travel preference profiles
+- All twelve travel months
+- Manual filters and empty filter selections
+- Valid and invalid fit thresholds
+- Missing climate data
+- Invalid and duplicate region IDs
+- Invalid JSON requests
+- PDF file integrity and metadata
+- PDF text extraction and selected accented characters
+- Page numbering and two-page reference report layout
+- HTTP response headers and attachment filenames
+- Matching score consistency with the recommendation API
+- Backward compatibility with the CSV endpoint
+
+Seven final manual browser checks were completed successfully.
+
+Full regression suite: 692 passed, 1 skipped.
+Total execution time: 7.80 seconds.
+
+
 ## Works, but on estimates until the data build has been run
 
 Run `python -m scripts.build_data all` (see `README.md`) to replace most of these.
@@ -127,6 +188,16 @@ The 46 regions and 14 cities with hand-written content are listed in `data/curat
   currently rely on static population-based indicators.
 - Winter Escape evaluates cold weather and natural landscapes,
   not actual snowfall or ski resort availability.
+  - CSV files may require manual delimiter and locale settings
+  when imported into Microsoft Excel.
+- CSV export remains available through the backend API,
+  but is not exposed in the user interface.
+- PDF page counts may vary depending on the number of
+  selected regions and the length of destination descriptions.
+- Full character coverage for all European languages
+  has not yet been verified in PDF reports.
+- Exported suitability scores depend on the existing
+  heuristic matching algorithm and available destination data.
 
 ## What to do next
 
