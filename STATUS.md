@@ -18,7 +18,7 @@ Last updated: 19 December 2026
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
--- 692 passing automated Python tests, including 31 destination search tests, 215 travel preference preset tests and 348 comparison export tests; 1 skipped
+- 1243 passing automated Python tests, including 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests and 551 personal trip planner tests; 1 skipped
 - 20 existing browser tests
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
 
@@ -141,6 +141,105 @@ Full regression suite: 692 passed, 1 skipped.
 Total execution time: 7.80 seconds.
 
 
+
+### Personal Trip Planner
+
+- Python-based personal itinerary management
+- Creation and management of multiple named trips
+- Flexible travel dates with automatic daily itinerary generation
+- Support for trips lasting between 1 and 90 days
+- Support for up to 30 locally saved trips
+- Region and city destination search within the planner
+- Integration with existing saved destinations
+- Up to 10 destinations per day
+- Destination removal, reordering and movement between days
+- Prevention of duplicate destinations within the same day
+- Up to 20 activities per destination
+- Trip-level, day-level and destination-level notes
+- Editing travel dates while preserving matching calendar days
+- Confirmation before discarding planned days
+- Automatic trip statistics and itinerary completion indicators
+- Country, region, city, destination and activity statistics
+- Stateless Flask API with server-side validation
+- Browser LocalStorage persistence with versioned data
+- Validation of stored itineraries during restoration
+- Responsive personal trip planner interface
+- Integration with the existing night and warm themes
+- Interactive itinerary map with day-based marker colours
+- Individual day and all-days map views
+- Numbered destination markers and visit-order connections
+- Marker popups containing destination and itinerary information
+- Separation of overlapping destination markers
+- PDF itinerary generation using ReportLab
+- Portrait A4 reports with EuropeTravel branding
+- Trip overview, statistics and completion progress
+- Daily itinerary with destinations, activities and notes
+- Automatic pagination and page numbering
+- Embedded DejaVu fonts with the accompanying licence
+- Unicode support for tested Turkish and European characters
+- PDF download through the planner interface
+- Download loading state and error handling
+
+### Personal Trip Planner API
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/trips/create` | POST | Create a new trip |
+| `/api/trips/validate` | POST | Validate an itinerary |
+| `/api/trips/update` | POST | Update trip information |
+| `/api/trips/destination` | POST | Manage destinations |
+| `/api/trips/activity` | POST | Manage activities |
+| `/api/trips/notes` | POST | Update itinerary notes |
+| `/api/trips/summary` | POST | Calculate trip statistics |
+| `/api/trips/validate-saved` | POST | Validate stored trips |
+| `/api/trips/export/pdf` | POST | Export a PDF itinerary |
+
+### Personal Trip Planner Testing
+
+| Test category | Passing tests |
+|---|---:|
+| Trip planner unit tests | 171 |
+| Trip planner API integration tests | 188 |
+| PDF unit tests | 86 |
+| PDF API integration tests | 106 |
+| Total additional tests | 551 |
+
+Automated testing covers:
+
+- Trip creation and date validation
+- Minimum and maximum trip durations
+- Destination search and validation
+- Duplicate destination prevention
+- Destination movement and reordering
+- Activity and note management
+- Trip summary calculations
+- Preservation of existing itinerary data
+- Invalid and malformed API requests
+- Saved itinerary validation
+- PDF generation and file integrity
+- PDF metadata and content extraction
+- Empty, single-day and 90-day itineraries
+- Long notes and maximum activity counts
+- Unicode characters and HTML escaping
+- HTTP download headers and attachment filenames
+- PDF and trip summary consistency
+
+Additional verification:
+
+- Trip planner JavaScript syntax check passed.
+- Trip map JavaScript syntax check passed.
+- All 86 PDF unit tests passed.
+- All 106 PDF API integration tests passed.
+- Basic desktop itinerary map behaviour was manually checked.
+- Frontend PDF download code passed static integration checks.
+- Final browser PDF download and post-Unicode visual layout
+  require explicit confirmation.
+- Comprehensive mobile and cross-browser testing remains pending.
+
+Full regression suite: 1243 passed, 1 skipped.
+Total execution time: 15.78 seconds.
+
+
 ## Works, but on estimates until the data build has been run
 
 Run `python -m scripts.build_data all` (see `README.md`) to replace most of these.
@@ -198,6 +297,23 @@ The 46 regions and 14 cities with hand-written content are listed in `data/curat
   has not yet been verified in PDF reports.
 - Exported suitability scores depend on the existing
   heuristic matching algorithm and available destination data.
+
+
+- Personal trips are stored locally in the current browser.
+  Account-based storage and cross-device synchronisation
+  are not implemented.
+- Itinerary map connections represent visit order rather
+  than actual road, rail or walking routes.
+- Trip itineraries do not represent confirmed reservations.
+- Itinerary completion measures planning progress,
+  not actual travel completion.
+- Destination availability depends on the existing
+  EuropeTravel region and city datasets.
+- Activities and notes are manually entered by users.
+- Trip planner PDFs support the tested Unicode characters;
+  complete coverage of every writing system is not guaranteed.
+- Comprehensive automated browser testing of the trip planner
+  interface has not yet been implemented.
 
 ## What to do next
 
