@@ -10,13 +10,13 @@ Each task below is written so it can be pasted into a GitHub issue as it is. The
 | 4 | Retake the README screenshots with the real map | S | Docs |
 | 5 | English names for every region | M | Data |
 | 6 | Write notes and places for more cities | S each | Content |
-| 7 | Mark compared and saved regions on the map | M | Interface |
+| 7 | ~~Mark compared and saved regions on the map~~ (done) | M | Interface |
 | 8 | Prepare the demo | S | Presentation |
 | 9 | Tourist nights for a truer "Crowds" filter | M | Data |
 | 10 | Forest and lake cover for a truer "nature" filter | M to L | Data |
 | 11 | Activity filter | L | Data and interface |
 | 12 | Turkish interface with a language switch | M | Interface |
-| 13 | Decide what to do with the phone layout | S | Interface |
+| 13 | Phone layout: decided desktop only, code still to tidy | S | Interface |
 | 14 | Search by typing a sentence | L | Later |
 
 Do task 1 first. Tasks 2 to 4 are good first commits.
@@ -119,6 +119,8 @@ Do task 1 first. Tasks 2 to 4 are good first commits.
 
 ## 7. Mark compared and saved regions on the map
 
+**Done.** Compared regions get a purple outline and saved regions a heart; browser tests cover both.
+
 **Why.** Regions in the comparison tray and saved regions look like any other region on the map.
 
 **What to do.** Give regions in `ET.state.compare` a distinct outline, and saved regions a small marker or outline. Update when `compare:changed` or `saved:changed` fires. Keep the gold glow meaning "fits your filters" and nothing else.
@@ -184,6 +186,8 @@ Do task 1 first. Tasks 2 to 4 are good first commits.
 ---
 
 ## 13. Decide what to do with the phone layout
+
+**Decided:** the app is shown and used on a computer only. What is left is the small option below: remove the phone block and say "desktop only" in the README.
 
 **Why.** An early phone layout is still in the stylesheet, but compare, saved places and the tray were built for a laptop only.
 

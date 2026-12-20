@@ -24,7 +24,7 @@ Last updated: 20 December 2026
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
-- 1,300 tests without a browser and 31 in a real browser (run `python -m pytest`; the browser tests need `requirements-browser.txt`)
+- 1,300 tests without a browser and 36 in a real browser (run `python -m pytest`; the browser tests need `requirements-browser.txt`)
   - includes 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests, 551 personal trip planner tests and 21 tests for travel profiles combined with the distance and country limits
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
 
