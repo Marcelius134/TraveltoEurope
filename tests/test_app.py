@@ -183,6 +183,74 @@ def test_region_year_reports_bad_requests(client):
     assert client.post("/api/regions/ES61/year", json={"filters": {"weather": "high"}}).status_code == 400
     assert client.post("/api/regions/ES61/year", data="nonsense").status_code == 400
 
+
+def test_region_list_gives_each_region_a_centre(client):
+    regions = client.get("/api/regions").get_json()["regions"]
+    andalusia = next(region for region in regions if region["id"] == "ES61")
+    lat, lon = andalusia["centroid"]
+    assert 36 < lat < 39 and -8 < lon < -1
+
+
+def test_meta_lists_the_starting_cities_and_the_distance_range(client):
+    body = client.get("/api/meta").get_json()
+    assert [origin["name"] for origin in body["origins"]] == ["istanbul", "ankara", "izmir"]
+    assert body["distance"]["min"] < body["distance"]["default"] < body["distance"]["max"]
+
+
+def test_match_with_a_distance_limit(client):
+    response = client.post("/api/match", json={"filters": {"coast": "high"}, "origin": "istanbul", "max_km": 1000})
+    results = response.get_json()["results"]
+    by_id = {r["id"]: r for r in results}
+    assert by_id["TR10"]["distance_km"] < 100  # the Istanbul region itself
+    assert by_id["TR10"]["outside"] == []
+    assert by_id["ES61"]["outside"] == ["distance"]  # Andalusia is about 2,800 km away
+    inside = [r["outside"] == [] for r in results]
+    assert inside == sorted(inside, reverse=True)  # every region inside comes before any outside
+
+
+def test_match_rejects_an_unknown_origin(client):
+    response = client.post("/api/match", json={"filters": {}, "origin": "paris", "max_km": 1000})
+    assert response.status_code == 400
+    assert "paris" in response.get_json()["error"]
+
+
+def test_meta_lists_every_country(client):
+    countries = client.get("/api/meta").get_json()["countries"]
+    names = [country["name"] for country in countries]
+    assert names == sorted(names)
+    assert {"code": "IT", "name": "Italy", "regions": 21} in countries
+    assert sum(country["regions"] for country in countries) > 300
+
+
+def test_match_with_countries(client):
+    results = client.post("/api/match", json={"filters": {"coast": "high"}, "countries": ["IT", "HR"]}).get_json()["results"]
+    inside = [r["id"] for r in results if r["outside"] == []]
+    assert len(inside) == 21 + 4
+    assert all(region_id[:2] in ("IT", "HR") for region_id in inside)
+
+
+def test_match_rejects_an_unknown_country(client):
+    response = client.post("/api/match", json={"filters": {}, "countries": ["XX"]})
+    assert response.status_code == 400
+    assert "XX" in response.get_json()["error"]
+
+
+def test_similar_regions(client):
+    body = client.get("/api/regions/es61/similar").get_json()
+    assert body["id"] == "ES61"
+    assert len(body["similar"]) == 5
+    assert "ES61" not in [entry["id"] for entry in body["similar"]]
+    scores = [entry["similarity"] for entry in body["similar"]]
+    assert scores == sorted(scores, reverse=True)
+    assert set(body["similar"][0]) == {"id", "name", "country_name", "similarity", "compared_on"}
+
+
+def test_similar_regions_count_and_errors(client):
+    assert len(client.get("/api/regions/ES61/similar?count=2").get_json()["similar"]) == 2
+    assert client.get("/api/regions/ES61/similar?count=50").status_code == 400
+    assert client.get("/api/regions/ZZ99/similar").status_code == 404
+
+
 def test_search_api_returns_cities(client):
     response = client.get("/api/search?q=Paris")
     body = response.get_json()

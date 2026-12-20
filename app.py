@@ -6,6 +6,7 @@ Run locally with: flask run (or: python app.py)
 from comparison_pdf import generate_comparison_pdf
 from flask import Flask, jsonify, render_template, request, Response
 import matcher
+import similar
 import preset_matcher
 import trip_planner as planner
 from trip_planner_pdf import generate_trip_pdf
@@ -128,7 +129,15 @@ def create_app(store=None):
             ],
             "months": matcher.MONTH_NAMES,
             "default_threshold": matcher.DEFAULT_THRESHOLD,
+            "origins": [{"name": name, "label": spec["label"]} for name, spec in matcher.ORIGINS.items()],
+            "distance": {
+                "min": matcher.DISTANCE_MIN_KM,
+                "max": matcher.DISTANCE_MAX_KM,
+                "step": matcher.DISTANCE_STEP_KM,
+                "default": matcher.DISTANCE_DEFAULT_KM,
+            },
             "region_count": len(store.regions),
+            "countries": matcher.country_list(store.regions),
         })
 
 
@@ -146,11 +155,22 @@ def create_app(store=None):
                 validate_preset_request(body)
             )
 
+            origin = body.get("origin")
+            max_km = body.get("max_km")
+            countries = body.get("countries")
+
             if preset_id is not None:
                 results = preset_matcher.score_preset_all(
                     store.regions,
                     preset_id,
                     month,
+                )
+                results = matcher.apply_limits(
+                    results,
+                    store.regions,
+                    origin=origin,
+                    max_km=max_km,
+                    countries=countries,
                 )
 
             else:
@@ -158,6 +178,9 @@ def create_app(store=None):
                     store.regions,
                     filters,
                     month,
+                    origin=origin,
+                    max_km=max_km,
+                    countries=countries,
                 )
 
         except matcher.FilterError as error:
@@ -334,13 +357,14 @@ def create_app(store=None):
 
     @app.get("/api/regions")
     def region_list():
-        """Names for tooltips and the results list."""
+        """Names for tooltips and the results list, and where to pin a saved region."""
         return jsonify({
             "regions": [
                 {
                     "id": region["id"],
                     "name": region["name"],
                     "country_name": region["country_name"],
+                    "centroid": region["centroid"],
                 }
                 for region in store.regions
             ]
@@ -420,6 +444,17 @@ def create_app(store=None):
         })
 
     # ---------- Cities ----------
+
+    @app.get("/api/regions/<region_id>/similar")
+    def region_similar(region_id):
+        """The regions most like this one, for "Regions like this" in the card."""
+        region = store.region(region_id.upper())
+        if region is None:
+            return jsonify({"error": f"No region with id '{region_id}'."}), 404
+        count = request.args.get("count", similar.DEFAULT_COUNT, type=int)
+        if not 1 <= count <= similar.MAX_COUNT:
+            return jsonify({"error": f"'count' must be a number from 1 to {similar.MAX_COUNT}."}), 400
+        return jsonify({"id": region["id"], "similar": similar.most_similar(region, store.regions, count)})
 
     @app.get("/api/cities")
     def city_list():

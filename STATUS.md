@@ -11,13 +11,18 @@ Last updated: 19 December 2026
 - Region card: fit breakdown per filter, best months for the chosen filters, summary, climate chart, cities
 - 1,238 city dots; city card with notes and ideas
 - Place pins with a matching list; hovering or clicking one highlights the other
-- Compare two or three regions side by side
-- Save regions and cities; the list is kept in the browser
+- Distance filter: start from Istanbul, Ankara or Izmir and keep regions within 250 to 5,000 km
+- Country filter: keep the map to one or a few countries
+- Compare two or three regions side by side; compared regions have a purple outline on the map
+- Save regions and cities; the list is kept in the browser; saved regions carry a heart on the map
+- "Regions like this" in the region card: the five most similar regions
+- "Surprise me" opens a random region that fits
 - The page address follows the view, so a copied link reopens the same filters, region or city
 - Dark, terrain and satellite base maps
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
+- 134 tests without a browser and 31 in a real browser
 - 1243 passing automated Python tests, including 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests and 551 personal trip planner tests; 1 skipped
 - 20 existing browser tests
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
@@ -259,6 +264,7 @@ The 46 regions and 14 cities with hand-written content are listed in `data/curat
 - `run.bat` was successfully tested on Windows.
   `run.sh` was previously tested on Linux.
 - **Most of the page has not been seen over its base map.** Map tiles could not load in the build environment. Only the terrain map was seen on a real computer. The dark map (now Esri's dark gray; the first choice, CARTO, turned out to need a key), the satellite map, the warm theme over a real map, and the compare tray over a real map have not been reviewed.
+- The distance and country filters, the outlines and hearts on the map, "Regions like this" and "Surprise me" were checked in Chromium without map tiles. The purple outline over the real terrain and satellite maps has not been looked at.
 - Only Chromium was tried, at widths of 1280 and 1366 pixels. Firefox, Edge and Safari have not been.
 
 ## Known limits
@@ -272,6 +278,8 @@ The 46 regions and 14 cities with hand-written content are listed in `data/curat
 - City names come from the base map itself, so small towns are only named when you hover their dot.
 - Region outlines are simplified, so a coastal pin can sit slightly outside its region.
 - Saved places live in one browser on one computer. A private window does not keep them.
+- Distances are in a straight line from the city centre to the middle of a region, not by road or air route. A large region can reach much closer than its middle.
+- "Regions like this" can only compare climate where both regions have it. Until the data build has been run, the 282 regions without climate are compared on coast, nature, historic feel and crowds alone, which makes some pairs look odd.
 - The app needs internet for the base map and the fonts. Without it the panels and outlines still work on an empty background.
 - Built for a laptop screen. An early phone layout is still in the stylesheet, but compare, saved places and the tray were not designed or tested for it.
 - The README screenshots were taken without map tiles, so their background is empty.

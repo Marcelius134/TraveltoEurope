@@ -225,6 +225,25 @@
         <p id="month-note" class="note"></p>
       </section>
 
+      <section class="distance" aria-labelledby="distance-title">
+        <h2 id="distance-title" class="section-title">How far from Turkey?</h2>
+        <div id="origin-list" class="segments" role="group" aria-labelledby="distance-title"></div>
+        <div id="distance-row" class="threshold__row distance__row" hidden>
+          <input type="range" id="max-distance" aria-label="Furthest distance">
+          <output id="max-distance-value" for="max-distance"></output>
+        </div>
+        <p id="distance-note" class="note"></p>
+      </section>
+
+      <section class="countries" aria-labelledby="countries-title">
+        <h2 id="countries-title" class="section-title">Which countries?</h2>
+        <details id="country-picker" class="country-picker">
+          <summary id="country-summary">All countries</summary>
+          <div id="country-list" class="chips" role="group" aria-labelledby="countries-title"></div>
+        </details>
+        <p id="country-note" class="note"></p>
+      </section>
+
       <section class="threshold">
         <label for="threshold" class="section-title">How close a fit?</label>
         <div class="threshold__row">
@@ -237,6 +256,7 @@
       <section class="results" aria-live="polite">
         <div id="results"></div>
         <div class="results__actions">
+          <button type="button" id="surprise" class="text-button surprise-button">Surprise me</button>
           <button type="button" id="clear-filters" class="text-button" hidden>Clear filters</button>
           <button type="button" id="copy-link" class="text-button">Copy a link to this view</button>
         </div>
@@ -661,6 +681,8 @@
   <script src="{{ url_for('static', filename='js/year.js') }}"></script>
   <script src="{{ url_for('static', filename='js/compare.js') }}"></script>
   <script src="{{ url_for('static', filename='js/saved.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/similar.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/surprise.js') }}"></script>
   <script src="{{ url_for('static', filename='js/share.js') }}"></script>
   <script src="{{ url_for('static', filename='js/search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
