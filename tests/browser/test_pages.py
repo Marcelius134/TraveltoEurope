@@ -393,3 +393,57 @@ def test_a_server_that_stops_answering_is_explained(page):
     choose(page, "Seaside")
     expect(page.locator(".results__count")).to_be_visible()
     expect(page.locator("#status")).to_be_hidden()
+
+
+# ---------- Travel profiles together with the distance and country limits ----------
+
+def test_choosing_a_profile_keeps_the_distance_and_country_limits(context, base_url):
+    page = open_page(context, base_url, "?from=istanbul&maxkm=1500&countries=IT,EL")
+    page.get_by_text("Cultural Trip", exact=True).first.click()
+    page.wait_for_function("() => window.ET.state.presetId === 'cultural'")
+    assert state(page, "origin") == "istanbul"
+    assert state(page, "maxKm") == 1500
+    assert state(page, "countries") == ["IT", "EL"]
+    page.wait_for_function("() => location.search.includes('preset=cultural') && location.search.includes('from=istanbul')")
+    assert "countries=IT,EL" in page.evaluate("() => location.search")
+
+
+def test_switching_between_profiles_keeps_the_limits(context, base_url):
+    page = open_page(context, base_url, "?preset=beach&temperature=high&rainfall=low&coast=high&month=7&from=ankara&maxkm=2000")
+    page.wait_for_function("() => window.ET.state.presetId === 'beach'")
+    page.get_by_text("Nature Escape", exact=True).first.click()
+    page.wait_for_function("() => window.ET.state.presetId === 'nature'")
+    assert state(page, "origin") == "ankara"
+    assert state(page, "maxKm") == 2000
+
+
+def test_a_profile_link_with_limits_opens_the_same_view(context, base_url):
+    page = open_page(context, base_url, "?preset=beach&temperature=high&rainfall=low&coast=high&month=7&from=istanbul&maxkm=1000&countries=IT,EL")
+    page.wait_for_function("() => window.ET.state.ranked.length > 0")
+    assert state(page, "presetId") == "beach"
+    assert state(page, "origin") == "istanbul"
+    assert state(page, "maxKm") == 1000
+    assert state(page, "countries") == ["IT", "EL"]
+    ranked = page.evaluate("() => window.ET.state.ranked")
+    assert any(r["outside"] for r in ranked) and any(not r["outside"] for r in ranked)
+    assert all("distance_km" in r for r in ranked)
+
+
+def test_changing_a_filter_by_hand_drops_the_profile_but_not_the_limits(context, base_url):
+    page = open_page(context, base_url, "?preset=beach&temperature=high&rainfall=low&coast=high&month=7&from=istanbul&maxkm=1000")
+    page.wait_for_function("() => window.ET.state.presetId === 'beach'")
+    choose(page, "Wild")
+    page.wait_for_function("() => window.ET.state.presetId === null")
+    assert state(page, "origin") == "istanbul"
+    assert state(page, "maxKm") == 1000
+
+
+def test_clear_filters_clears_the_profile_and_the_limits(context, base_url):
+    page = open_page(context, base_url, "?preset=beach&temperature=high&rainfall=low&coast=high&month=7&from=istanbul&maxkm=1000&countries=IT")
+    page.wait_for_function("() => window.ET.state.presetId === 'beach'")
+    page.locator("#clear-filters").click()
+    page.wait_for_function("() => window.ET.state.presetId === null")
+    assert state(page, "filters") == {}
+    assert state(page, "origin") is None
+    assert state(page, "countries") == []
+    assert "preset" not in page.evaluate("() => location.search")
