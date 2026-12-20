@@ -7,6 +7,7 @@ def make_region(**overrides):
     region = {
         "id": "XX00",
         "name": "Testland",
+        "country": "XX",
         "country_name": "Nowhere",
         "climate": {
             # January .. December
@@ -14,6 +15,7 @@ def make_region(**overrides):
             "precip_mm": [90, 80, 60, 50, 40, 20, 5, 5, 30, 70, 100, 110],
         },
         "features": {"coast": 1.0, "nature": 0.5, "historic": 0.9, "crowd": 0.1},
+        "centroid": [41.0, 29.0],
     }
     region.update(overrides)
     return region
@@ -135,3 +137,105 @@ def test_score_by_month_is_unknown_without_climate():
 def test_score_by_month_rejects_an_unknown_filter():
     with pytest.raises(matcher.FilterError):
         matcher.score_by_month(make_region(), {"weather": "high"})
+
+
+# ---------- Distance from Turkey ----------
+
+def test_distance_between_two_cities():
+    istanbul, ankara = matcher.ORIGINS["istanbul"], matcher.ORIGINS["ankara"]
+    km = matcher.distance_km(istanbul["lat"], istanbul["lon"], ankara["lat"], ankara["lon"])
+    assert 340 < km < 360  # about 350 km in a straight line
+    assert matcher.distance_km(41, 29, 41, 29) == 0
+
+
+def test_an_origin_alone_adds_distances_without_leaving_anything_out():
+    near = make_region(id="AA01", centroid=[41.0, 29.0])
+    far = make_region(id="AA02", centroid=[38.7, -9.1])  # Lisbon
+    results = matcher.score_all([far, near], {"coast": "high"}, origin="istanbul")
+    by_id = {r["id"]: r for r in results}
+    assert by_id["AA01"]["distance_km"] < 10
+    assert 3000 < by_id["AA02"]["distance_km"] < 3300
+    assert all(r["outside"] == [] for r in results)
+
+
+def test_regions_past_the_limit_are_outside_and_last():
+    near = make_region(id="AA01", centroid=[42.7, 23.3])  # Sofia, about 500 km
+    far = make_region(id="AA02", centroid=[38.7, -9.1])
+    results = matcher.score_all([far, near], {"coast": "high"}, origin="istanbul", max_km=1000)
+    assert [r["id"] for r in results] == ["AA01", "AA02"]
+    assert results[0]["outside"] == []
+    assert results[1]["outside"] == ["distance"]
+    assert results[1]["score"] == 100  # the score is kept; the region just doesn't light
+
+
+def test_a_limit_alone_fits_every_region_inside_it_closest_first():
+    sofia = make_region(id="AA01", centroid=[42.7, 23.3])
+    athens = make_region(id="AA02", centroid=[38.0, 23.7])
+    results = matcher.score_all([athens, sofia], {}, origin="istanbul", max_km=2000)
+    assert [r["score"] for r in results] == [100, 100]
+    assert [r["id"] for r in results] == ["AA01", "AA02"]
+
+
+def test_without_a_limit_results_carry_no_distance():
+    result = matcher.score_all([make_region()], {"coast": "high"})[0]
+    assert result["outside"] == []
+    assert "distance_km" not in result
+
+
+@pytest.mark.parametrize(
+    "origin, max_km",
+    [("london", None), (None, 1000), ("istanbul", 100), ("istanbul", 99999), ("istanbul", "1000"), ("istanbul", True)],
+)
+def test_bad_distance_requests_are_rejected(origin, max_km):
+    with pytest.raises(matcher.FilterError):
+        matcher.score_all([make_region()], {}, origin=origin, max_km=max_km)
+
+
+# ---------- Countries ----------
+
+def test_regions_of_other_countries_are_outside():
+    italy = make_region(id="IT01", country="IT", country_name="Italy")
+    spain = make_region(id="ES01", country="ES", country_name="Spain")
+    greece = make_region(id="EL01", country="EL", country_name="Greece")
+    results = matcher.score_all([greece, spain, italy], {"coast": "high"}, countries=["IT", "ES"])
+    outside = {r["id"]: r["outside"] for r in results}
+    assert outside == {"IT01": [], "ES01": [], "EL01": ["country"]}
+    assert results[-1]["id"] == "EL01"
+
+
+def test_no_countries_means_every_country():
+    regions = [make_region(id="IT01", country="IT"), make_region(id="ES01", country="ES")]
+    for countries in (None, []):
+        results = matcher.score_all(regions, {"coast": "high"}, countries=countries)
+        assert all(r["outside"] == [] for r in results)
+
+
+def test_a_country_alone_fits_its_regions():
+    regions = [make_region(id="IT01", country="IT"), make_region(id="ES01", country="ES")]
+    results = matcher.score_all(regions, {}, countries=["IT"])
+    assert [(r["id"], r["score"], r["outside"]) for r in results] == [("IT01", 100, []), ("ES01", 100, ["country"])]
+
+
+def test_a_region_can_be_outside_for_two_reasons():
+    lisbon = make_region(id="PT01", country="PT", centroid=[38.7, -9.1])
+    result = matcher.score_all([lisbon, make_region()], {}, origin="istanbul", max_km=1000, countries=["XX"])[-1]
+    assert result["outside"] == ["distance", "country"]
+
+
+@pytest.mark.parametrize("countries", ["IT", ["ZZ"], [7], {"IT": True}])
+def test_bad_country_requests_are_rejected(countries):
+    with pytest.raises(matcher.FilterError):
+        matcher.score_all([make_region(country="IT")], {}, countries=countries)
+
+
+def test_country_list_counts_regions_and_sorts_by_name():
+    regions = [
+        make_region(id="IT01", country="IT", country_name="Italy"),
+        make_region(id="IT02", country="IT", country_name="Italy"),
+        make_region(id="AT01", country="AT", country_name="Austria"),
+    ]
+    assert matcher.country_list(regions) == [
+        {"code": "AT", "name": "Austria", "regions": 1},
+        {"code": "IT", "name": "Italy", "regions": 2},
+    ]
+

@@ -2,8 +2,9 @@
 // EuropeTravel: synchronize the page address with the current
 // filters, travel preset, month, region, city and comparison.
 //
-// Example:
-// /?preset=winter&temperature=low&nature=high&month=1
+// Example: /?temperature=high&coast=high&month=7&fit=80&region=ES61
+//          /?coast=high&from=istanbul&maxkm=1500&countries=EL,HR
+//          /?preset=winter&temperature=low&nature=high&month=1&from=ankara&maxkm=2000
 
 (function () {
   "use strict";
@@ -32,37 +33,18 @@
         );
       }
     });
-
-    if (state.month) {
-      params.set("month", state.month);
+    if (state.month) params.set("month", state.month);
+    if (state.origin) {
+      params.set("from", state.origin);
+      params.set("maxkm", state.maxKm);
     }
-
-    if (
-      state.threshold !== state.meta.default_threshold
-    ) {
-      params.set("fit", state.threshold);
-    }
-
-    if (state.view === "city" && state.cityId) {
-      params.set("city", state.cityId);
-    } else if (
-      state.view === "region" && state.selected
-    ) {
-      params.set("region", state.selected);
-    }
-
-    if (state.basemap !== "dark") {
-      params.set("map", state.basemap);
-    }
-
-    if (state.compare && state.compare.length > 0) {
-      params.set("compare", state.compare.join(","));
-    }
-
-    if (state.compareOpen) {
-      params.set("show", "compare");
-    }
-
+    if (state.countries.length > 0) params.set("countries", state.countries.join(","));
+    if (state.threshold !== state.meta.default_threshold) params.set("fit", state.threshold);
+    if (state.view === "city" && state.cityId) params.set("city", state.cityId);
+    else if (state.view === "region" && state.selected) params.set("region", state.selected);
+    if (state.basemap !== "dark") params.set("map", state.basemap);
+    if (state.compare && state.compare.length > 0) params.set("compare", state.compare.join(","));
+    if (state.compareOpen) params.set("show", "compare");
     return params;
   }
 
@@ -70,17 +52,10 @@
 
   function syncAddress() {
     if (restoring || !state.meta) return;
-
-    const query = currentParams().toString();
-
-    const address =
-      window.location.pathname +
-      (query ? "?" + query : "");
-
-    if (
-      address !==
-      window.location.pathname + window.location.search
-    ) {
+    // Commas are safe in an address; leaving them unescaped keeps "countries=IT,EL" readable.
+    const query = currentParams().toString().replace(/%2C/g, ",");
+    const address = window.location.pathname + (query ? "?" + query : "");
+    if (address !== window.location.pathname + window.location.search) {
       window.history.replaceState(null, "", address);
     }
   }
@@ -226,13 +201,18 @@
         Object.keys(restored.filters).length > 0 ||
         params.has("preset") ||
         params.has("month") ||
-        params.has("fit")
+        params.has("fit") ||
+        params.has("from") ||
+        params.has("countries")
       ) {
         await ET.applyState({
           filters: restored.filters,
           presetId: restored.presetId,
           month,
           threshold,
+          origin: (params.get("from") || "").toLowerCase(),
+          maxKm: params.has("maxkm") ? Number(params.get("maxkm")) : NaN,
+          countries: (params.get("countries") || "").toUpperCase().split(",").filter(Boolean),
         });
       }
 

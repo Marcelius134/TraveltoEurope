@@ -23,6 +23,8 @@
   --sea: #0b1420;
   --map-ink: #eef2f6;
   --map-glow: #f5b942;
+  --map-saved: #ff6b93;
+  --map-compare: #c792ea;
 
   --font-display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-ui: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
@@ -128,6 +130,27 @@ ul { padding: 0; list-style: none; }
 .map-tip strong { font-family: var(--font-display); font-weight: 400; font-size: 15px; }
 .map-tip span { display: block; color: var(--text-soft); }
 .map-tip .map-tip__score { color: var(--accent-text); }
+.map-tip .map-tip__mark { font-size: 12px; color: var(--text); }
+.map-tip .map-tip__mark::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 0;
+}
+.map-tip .map-tip__mark--compare::before { border: 2px solid var(--map-compare); }
+.map-tip .map-tip__mark--saved::before { background: var(--map-saved); }
+
+/* Hearts on saved regions. */
+.leaflet-marker-icon.saved-mark {
+  background: transparent;
+  border: 0;
+  color: var(--map-saved);
+  filter: drop-shadow(0 0 1.5px var(--sea)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+.saved-mark svg { width: 22px; height: 22px; display: block; }
 
 .basemaps {
   position: absolute;
@@ -262,6 +285,34 @@ ul { padding: 0; list-style: none; }
 }
 
 .threshold__row { display: flex; align-items: center; gap: 12px; }
+.distance__row { margin-top: 12px; }
+
+.country-picker { border: 1px solid var(--hairline); border-radius: 6px; }
+.country-picker summary {
+  cursor: pointer;
+  padding: 7px 12px;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+.country-picker summary:hover, .country-picker[open] summary { color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 10px 12px; }
+.chip {
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+.chip:hover { color: var(--text); border-color: var(--line); }
+.chip[aria-pressed="true"] {
+  background: var(--glow);
+  border-color: var(--glow);
+  color: var(--glow-ink);
+  font-weight: 600;
+}
+.distance__row[hidden] { display: none; }
+.threshold__row.distance__row output { font-size: 18px; min-width: 84px; }
 .threshold__row input { flex: 1; accent-color: var(--glow); }
 .threshold__row output {
   font-family: var(--font-display);
@@ -383,6 +434,7 @@ ul { padding: 0; list-style: none; }
 .fit__rows { margin-top: 10px; display: grid; gap: 6px; font-size: 14px; }
 .fit__row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .fit__row span:last-child { color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.fit__row span.is-ok { color: var(--accent-text); }
 
 .bullets li { position: relative; padding-left: 16px; margin-bottom: 4px; }
 .bullets li::before {
@@ -480,6 +532,35 @@ ul { padding: 0; list-style: none; }
 
 .fact { color: var(--text-soft); }
 
+/* ---------- Regions like this ---------- */
+
+.similar-list { border-top: 1px solid var(--hairline); }
+.similar-list li { border-bottom: 1px solid var(--hairline); }
+.similar-list + .fineprint { margin-top: 8px; }
+.similar-list button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 9px 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+}
+.similar-list button:hover .similar-list__name { color: var(--accent-text); }
+.similar-list__name small { display: block; color: var(--text-soft); font-size: 12px; }
+.similar-list__score { color: var(--text-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.similar-list__lit {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--glow);
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+
 /* ---------- Places ---------- */
 
 .place-pin {
@@ -529,6 +610,8 @@ ul { padding: 0; list-style: none; }
 /* ---------- Saved places ---------- */
 
 .results__actions { display: flex; flex-wrap: wrap; column-gap: 18px; margin-top: 6px; }
+.surprise-button { color: var(--accent-text); }
+.surprise-button::before { content: "\2684"; margin-right: 6px; font-size: 16px; line-height: 1; }
 
 .saved__list { border-top: 1px solid var(--hairline); }
 .saved__list li { display: flex; align-items: stretch; border-bottom: 1px solid var(--hairline); }

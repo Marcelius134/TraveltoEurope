@@ -154,12 +154,22 @@ let activeExportFormat = null;
     if (result.score === null) {
       return h("span", { class: "compare__unknown" }, "Can't be scored: no data for " + ET.missingLabels(result.missing));
     }
-    const lit = result.score >= state.threshold;
+    const lit = ET.isMatch(region.id);
+    let note = "Lit on the map";
+    if (ET.isOutside(result)) note = "Outside your limits";
+    else if (!lit) note = "Below your " + state.threshold + "% line";
+    return h("span", { class: "compare__fit" + (lit ? " is-fit" : "") }, result.score + "%", h("small", {}, note));
+  }
+
+  function distanceCell(region) {
+    const result = state.scores[region.id];
+    if (!result || result.distance_km === undefined) return h("span", {}, "");
+    const tooFar = result.outside.includes("distance");
     return h(
       "span",
-      { class: "compare__fit" + (lit ? " is-fit" : "") },
-      result.score + "%",
-      h("small", {}, lit ? "Lit on the map" : "Below your " + state.threshold + "% line")
+      {},
+      ET.formatKm(result.distance_km),
+      h("small", { class: tooFar ? "" : "is-fit" }, tooFar ? "Past your limit" : "In reach")
     );
   }
 
@@ -204,7 +214,10 @@ let activeExportFormat = null;
         )
       ),
     ];
-    if (ET.hasFilters()) rows.push(row("Fit for your filters", null, regions.map(fitCell)));
+    if (ET.hasPreferences()) rows.push(row("Fit for your filters", null, regions.map(fitCell)));
+    if (state.origin) {
+      rows.push(row("Distance", "from " + ET.originLabel() + ", your limit is " + ET.formatKm(state.maxKm), regions.map(distanceCell)));
+    }
     const seasonalChosen = state.meta.filters.some((filter) => filter.seasonal && state.filters[filter.name]);
     if (seasonalChosen) rows.push(row("Best months", "for your filters", entries.map((entry) => monthsCell(entry.year))));
     state.meta.filters.forEach((filter) => {
