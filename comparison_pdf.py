@@ -10,6 +10,9 @@ from comparison_export import (
     validate_region_ids,
     validate_threshold,
     build_comparison_row,
+    validate_limits,
+    describe_limits,
+    OUTSIDE_STATUS,
 )
 
 from presets import get_preset
@@ -159,6 +162,9 @@ def prepare_report_data(
     month=None,
     threshold=70,
     preset_id=None,
+    origin=None,
+    max_km=None,
+    countries=None,
 ):
     region_ids = validate_region_ids(region_ids)
 
@@ -183,6 +189,10 @@ def prepare_report_data(
                 "Filters do not match the travel preset."
             )
 
+    origin, max_km, countries = validate_limits(
+        store.regions, origin, max_km, countries
+    )
+
     entries = []
 
     for region_id in region_ids:
@@ -200,6 +210,9 @@ def prepare_report_data(
             month=month,
             threshold=threshold,
             preset_id=preset_id,
+            origin=origin,
+            max_km=max_km,
+            countries=countries,
         )
 
         entries.append({
@@ -306,6 +319,7 @@ def build_overview(entries, width):
             if row["Match Status"] in (
                 "Not eligible",
                 "Below threshold",
+                OUTSIDE_STATUS,
             )
             else MUTED
         )
@@ -361,7 +375,17 @@ def build_details_table(entries, width):
         ],
     ]]
 
-    fields = [
+    fields = []
+
+    first = entries[0]["row"]
+
+    if "Distance (km)" in first:
+        fields.append(("Distance", "Distance (km)", "km"))
+
+    if "Limits" in first:
+        fields.append(("Your limits", "Limits", None))
+
+    fields += [
         ("Temperature", "Temperature (C)", "°C"),
         ("Rainfall", "Rainfall (mm)", "mm"),
         ("Sea and coast", "Coast", None),
@@ -469,6 +493,9 @@ def generate_comparison_pdf(
     month=None,
     threshold=70,
     preset_id=None,
+    origin=None,
+    max_km=None,
+    countries=None,
 ):
     entries = prepare_report_data(
         store=store,
@@ -477,6 +504,17 @@ def generate_comparison_pdf(
         month=month,
         threshold=threshold,
         preset_id=preset_id,
+        origin=origin,
+        max_km=max_km,
+        countries=countries,
+    )
+
+    origin, max_km, countries = validate_limits(
+        store.regions, origin, max_km, countries
+    )
+
+    limits_text = describe_limits(
+        origin, max_km, countries, store.regions
     )
 
     buffer = io.BytesIO()
@@ -525,6 +563,11 @@ def generate_comparison_pdf(
         paragraph(
             f"Preferences: {filter_text}",
             "subtitle",
+        ),
+        *(
+            [paragraph(f"Limits: {limits_text}", "subtitle")]
+            if limits_text
+            else []
         ),
         paragraph(
             f"Generated: {generated_date} (UTC)",

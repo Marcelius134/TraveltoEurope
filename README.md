@@ -19,7 +19,7 @@ Term project for the course "Web Programming with Python and Git".
 - **Regions like this.** The region card lists the five regions most like it in climate, coast, nature, history and crowds.
 - **Surprise me.** Opens a random region among those that fit, or any region when nothing is chosen.
 - **City card.** Notes on the city and places to see, as pins on the map and a list beside it.
-- **Compare.** Two or three regions side by side. Regions in the comparison get a purple outline on the map. The comparison downloads as a PDF report.
+- **Compare.** Two or three regions side by side. Regions in the comparison get a purple outline on the map. The comparison downloads as a PDF report, with the distance and your limits when you set them.
 - **Trip planner.** Plan a trip day by day: regions and cities to visit, activities and notes, shown on a map and downloaded as a PDF itinerary. Trips are kept in your browser (up to 30).
 - **Saved.** Keep regions and cities in a list. It stays in your browser. Saved regions carry a small heart on the map.
 - **Links.** The address follows what you are looking at, so a copied link opens the same view for someone else.
@@ -152,7 +152,7 @@ run.bat, run.sh     Set up and start in one step
 | `GET /api/search?q=sevilla` | Up to eight regions and cities whose names match |
 | `GET /api/presets`, `GET /api/presets/<id>` | The travel profiles, or one of them |
 | `POST /api/presets/<id>/season` | Body `{"month": 7}`. Whether the month suits the profile and the recommended months |
-| `POST /api/compare/export/pdf` | Body `{"region_ids": [...], "filters": {...}, "month": 7, "threshold": 70, "preset_id": null}`. The comparison report as a PDF (`/api/compare/export` gives CSV) |
+| `POST /api/compare/export/pdf` | Body `{"region_ids": [...], "filters": {...}, "month": 7, "threshold": 70, "preset_id": null}`, optionally with `"origin"`, `"max_km"` and `"countries"` as for `/api/match`. The comparison report as a PDF (`/api/compare/export` gives CSV) |
 | `POST /api/trips/create`, `/update`, `/destination`, `/activity`, `/notes`, `/summary`, `/validate`, `/validate-saved` | Check and update a planned trip; the browser keeps the trip |
 | `POST /api/trips/export/pdf` | Body `{"trip": {...}}`. The trip itinerary as a PDF |
 | `GET /api/health` | `{"status": "ok", "regions": 328}` when the app runs |
@@ -165,7 +165,7 @@ pytest
 
 The tests cover the scoring, the API, the consistency of the data files, and the parsing and download handling in the build scripts. They never use the network.
 
-Thirty-six more tests drive the page in a real browser. They are skipped unless Playwright is installed:
+Thirty-seven more tests drive the page in a real browser. They are skipped unless Playwright is installed:
 
 ```bash
 pip install -r requirements-browser.txt

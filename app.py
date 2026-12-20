@@ -218,6 +218,9 @@ def create_app(store=None):
                     matcher.DEFAULT_THRESHOLD,
                 ),
                 preset_id=preset_id,
+                origin=body.get("origin"),
+                max_km=body.get("max_km"),
+                countries=body.get("countries"),
             )
 
         except (ValueError, TypeError) as error:
@@ -260,6 +263,9 @@ def create_app(store=None):
                     matcher.DEFAULT_THRESHOLD,
                 ),
                 preset_id=preset_id,
+                origin=body.get("origin"),
+                max_km=body.get("max_km"),
+                countries=body.get("countries"),
             )
 
         except (ValueError, TypeError) as error:
