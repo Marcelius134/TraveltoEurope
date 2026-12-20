@@ -31,6 +31,14 @@ CSV_HEADERS = [
     "Summary",
 ]
 
+# Added after "Match Status" only when the request sets a distance or country limit.
+LIMIT_HEADERS = [
+    "Distance (km)",
+    "Limits",
+]
+
+OUTSIDE_STATUS = "Outside your limits"
+
 
 def safe_csv_value(value):
     """Prevent spreadsheet formula injection."""
@@ -143,6 +151,72 @@ def calculate_match(region, filters, month, preset_id):
     )
 
 
+def validate_limits(regions, origin=None, max_km=None, countries=None):
+    """Check the distance and country limits the same way /api/match does.
+
+    Returns (origin, max_km, countries) with countries as a set; an empty
+    set means every country. Raises matcher.FilterError (a ValueError).
+    """
+
+    origin, max_km = matcher.validate_distance(origin, max_km)
+    countries = matcher.validate_countries(countries, regions)
+
+    return origin, max_km, countries
+
+
+def limit_fields(region, origin=None, max_km=None, countries=None):
+    """The distance and limit columns for one region, or {} without limits."""
+
+    fields = {}
+
+    if origin:
+        fields["Distance (km)"] = matcher.region_distance(region, origin)
+
+    if max_km is not None or countries:
+        outside = []
+
+        if max_km is not None and fields["Distance (km)"] > max_km:
+            outside.append("distance")
+
+        if countries and region["country"] not in countries:
+            outside.append("country")
+
+        fields["Limits"] = (
+            "Outside: " + ", ".join(outside)
+            if outside
+            else "Inside"
+        )
+
+    return fields
+
+
+def describe_limits(origin=None, max_km=None, countries=None, regions=()):
+    """One line naming the limits for a report heading, or None."""
+
+    parts = []
+
+    if origin:
+        label = matcher.ORIGINS[origin]["label"]
+        parts.append(
+            f"Up to {max_km:,.0f} km from {label}"
+            if max_km is not None
+            else f"Distances from {label}"
+        )
+
+    if countries:
+        names = {
+            country["code"]: country["name"]
+            for country in matcher.country_list(regions)
+        }
+        parts.append(
+            "Countries: " + ", ".join(
+                sorted(names.get(code, code) for code in countries)
+            )
+        )
+
+    return " | ".join(parts) or None
+
+
 def get_match_status(result, filters, threshold):
     """Describe whether a region meets the fit threshold."""
 
@@ -220,8 +294,14 @@ def build_comparison_row(
     month=None,
     threshold=70,
     preset_id=None,
+    origin=None,
+    max_km=None,
+    countries=None,
 ):
-    """Build one CSV row for a destination."""
+    """Build one CSV row for a destination.
+
+    origin, max_km and countries must already be validated (validate_limits).
+    """
 
     result = calculate_match(
         region,
@@ -277,7 +357,15 @@ def build_comparison_row(
         ) is None:
             missing.add(feature)
 
-    return {
+    limits = limit_fields(region, origin, max_km, countries)
+
+    status = get_match_status(result, filters, threshold)
+
+    if limits.get("Limits", "Inside") != "Inside":
+        # Like the map: outside a limit a region keeps its score but never fits.
+        status = OUTSIDE_STATUS
+
+    row = {
         "Region ID": region["id"],
         "Region": region["name"],
         "Country": region["country_name"],
@@ -285,9 +373,8 @@ def build_comparison_row(
         "Selected Period": get_period_name(month),
         "Match Score (%)": result["score"],
         "Fit Threshold (%)": threshold,
-        "Match Status": get_match_status(
-            result, filters, threshold
-        ),
+        "Match Status": status,
+        **limits,
         "Temperature (C)": format_number(temperature),
         "Rainfall (mm)": format_number(rainfall),
         "Coast": get_feature_label(region, "coast"),
@@ -305,6 +392,8 @@ def build_comparison_row(
         ),
     }
 
+    return row
+
 
 def generate_comparison_csv(
     store,
@@ -313,6 +402,9 @@ def generate_comparison_csv(
     month=None,
     threshold=70,
     preset_id=None,
+    origin=None,
+    max_km=None,
+    countries=None,
 ):
     """Generate a UTF-8 CSV comparison report."""
 
@@ -338,14 +430,11 @@ def generate_comparison_csv(
                 "Filters do not match the travel preset."
             )
 
-    output = io.StringIO(newline="")
-
-    writer = csv.DictWriter(
-        output,
-        fieldnames=CSV_HEADERS,
+    origin, max_km, countries = validate_limits(
+        store.regions, origin, max_km, countries
     )
 
-    writer.writeheader()
+    rows = []
 
     for region_id in region_ids:
         region = store.region(region_id)
@@ -362,8 +451,31 @@ def generate_comparison_csv(
             month=month,
             threshold=threshold,
             preset_id=preset_id,
+            origin=origin,
+            max_km=max_km,
+            countries=countries,
         )
 
+        rows.append(row)
+
+    status_at = CSV_HEADERS.index("Match Status") + 1
+
+    fieldnames = (
+        CSV_HEADERS[:status_at]
+        + [key for key in LIMIT_HEADERS if key in rows[0]]
+        + CSV_HEADERS[status_at:]
+    )
+
+    output = io.StringIO(newline="")
+
+    writer = csv.DictWriter(
+        output,
+        fieldnames=fieldnames,
+    )
+
+    writer.writeheader()
+
+    for row in rows:
         writer.writerow({
             key: safe_csv_value(value)
             for key, value in row.items()

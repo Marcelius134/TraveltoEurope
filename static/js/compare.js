@@ -383,6 +383,16 @@ async function downloadComparison(format = "csv") {
         preset_id: state.presetId ?? null
     };
 
+    // The same distance and country limits as the map and the table.
+    if (state.origin) {
+        payload.origin = state.origin;
+        payload.max_km = state.maxKm;
+    }
+
+    if (state.countries.length > 0) {
+        payload.countries = [...state.countries];
+    }
+
     isExporting = true;
     activeExportFormat = format;
 

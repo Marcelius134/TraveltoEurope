@@ -447,3 +447,16 @@ def test_clear_filters_clears_the_profile_and_the_limits(context, base_url):
     assert state(page, "origin") is None
     assert state(page, "countries") == []
     assert "preset" not in page.evaluate("() => location.search")
+
+
+def test_the_comparison_report_is_asked_for_with_the_limits(context, base_url):
+    page = open_page(context, base_url, "?coast=high&from=istanbul&maxkm=1500&countries=IT,EL,ES&compare=ITF4,EL43,ES61&show=compare")
+    page.wait_for_selector("#compare-export-pdf:not([disabled])")
+    with page.expect_request("**/api/compare/export/pdf") as request:
+        with page.expect_download():
+            page.locator("#compare-export-pdf").click()
+    sent = request.value.post_data_json
+    assert sent["origin"] == "istanbul"
+    assert sent["max_km"] == 1500
+    assert sent["countries"] == ["IT", "EL", "ES"]
+    assert sent["region_ids"] == ["ITF4", "EL43", "ES61"]
