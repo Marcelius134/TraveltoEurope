@@ -1,3 +1,5 @@
 # Runtime and tests. Install with: pip install -r requirements.txt
 flask>=3.0
 pytest>=8.0
+reportlab>=4.0
+pypdf>=5.0

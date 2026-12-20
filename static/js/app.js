@@ -18,6 +18,7 @@
   const state = {
     meta: null,
     filters: {},
+    presetId: null,
     month: null,
     origin: null, // "istanbul", "ankara" or "izmir" when a distance limit is on
     maxKm: 2000,
@@ -248,7 +249,11 @@
 
   function isMatch(id) {
     const result = state.scores[id];
-    return Boolean(result) && result.score !== null && result.score >= state.threshold && !isOutside(result);
+    return Boolean(result)
+      && result.eligible !== false
+      && result.score !== null
+      && result.score >= state.threshold
+      && !isOutside(result);
   }
 
   // Outside a limit the region keeps its score but never lights up.
@@ -492,11 +497,17 @@
   }
 
   function toggleFilter(name, level) {
-    if (state.filters[name] === level) delete state.filters[name];
-    else state.filters[name] = level;
+    state.presetId = null;
+
+    if (state.filters[name] === level) {
+        delete state.filters[name];
+    } else {
+        state.filters[name] = level;
+    }
+
     renderFilters();
     runMatch();
-  }
+}
 
   function toggleMonth(month) {
     state.month = state.month === month ? null : month;
@@ -505,35 +516,62 @@
   }
 
   // Set several choices at once, for example from a shared link. Unknown names are ignored.
-  function applyState(choices) {
+ function applyState(choices) {
     const known = {};
+
     state.meta.filters.forEach((filter) => {
-      const level = choices.filters && choices.filters[filter.name];
-      if (["low", "medium", "high"].includes(level)) known[filter.name] = level;
+        const level =
+            choices.filters && choices.filters[filter.name];
+
+        if (["low", "medium", "high"].includes(level)) {
+            known[filter.name] = level;
+        }
     });
+
     state.filters = known;
+
+    state.presetId =
+        typeof choices.presetId === "string"
+            ? choices.presetId
+            : null;
+
     state.month = Number.isInteger(choices.month) && choices.month >= 1 && choices.month <= 12 ? choices.month : null;
-    const knownOrigin = state.meta.origins.some((origin) => origin.name === choices.origin);
-    state.origin = knownOrigin ? choices.origin : null;
+    // The distance and country limits change only when the caller names them.
+    // A shared link always does; choosing a travel profile does not, so its
+    // limits stay as the person set them.
+    if ("origin" in choices) {
+      const knownOrigin = state.meta.origins.some((origin) => origin.name === choices.origin);
+      state.origin = knownOrigin ? choices.origin : null;
+    }
     const distance = state.meta.distance;
     if (Number.isFinite(choices.maxKm) && choices.maxKm >= distance.min && choices.maxKm <= distance.max) {
       state.maxKm = Math.round(choices.maxKm / distance.step) * distance.step;
     }
-    const codes = state.meta.countries.map((country) => country.code);
-    state.countries = (choices.countries || []).filter((code, index, all) => codes.includes(code) && all.indexOf(code) === index);
+    if ("countries" in choices) {
+      const codes = state.meta.countries.map((country) => country.code);
+      state.countries = (choices.countries || []).filter((code, index, all) => codes.includes(code) && all.indexOf(code) === index);
+    }
     const min = Number(thresholdInput.min);
     const max = Number(thresholdInput.max);
-    if (Number.isFinite(choices.threshold) && choices.threshold >= min && choices.threshold <= max) {
-      state.threshold = Math.round(choices.threshold / 5) * 5;
-      thresholdInput.value = state.threshold;
-      thresholdValue.textContent = state.threshold + "%";
+
+    if (
+        Number.isFinite(choices.threshold) &&
+        choices.threshold >= min &&
+        choices.threshold <= max
+    ) {
+        state.threshold =
+            Math.round(choices.threshold / 5) * 5;
+
+        thresholdInput.value = state.threshold;
+        thresholdValue.textContent = state.threshold + "%";
     }
+
     renderFilters();
     renderMonths();
     renderDistance();
     renderCountries();
     return runMatch();
-  }
+}
 
   thresholdInput.addEventListener("input", () => {
     state.threshold = Number(thresholdInput.value);
@@ -551,49 +589,90 @@
     state.filters = {};
     state.origin = null;
     state.countries = [];
+    state.presetId = null;
+
     renderFilters();
     renderDistance();
     renderCountries();
     runMatch();
-  });
+});
 
-  let matchRequest = 0;
-  async function runMatch() {
+
+let matchRequest = 0;
+
+async function runMatch() {
     const request = ++matchRequest;
+
     if (!hasFilters()) {
-      state.scores = {};
-      state.ranked = [];
-    } else {
-      try {
-        const choices = { filters: state.filters, month: state.month };
-        if (state.origin) {
-          choices.origin = state.origin;
-          choices.max_km = state.maxKm;
-        }
-        if (state.countries.length > 0) choices.countries = state.countries;
-        const data = await api("/api/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(choices),
-        });
-        if (request !== matchRequest) return; // a newer choice replaced this one
-        state.ranked = data.results;
         state.scores = {};
-        data.results.forEach((result) => {
-          state.scores[result.id] = result;
-        });
+        state.ranked = [];
         showStatus("");
-      } catch (error) {
-        showStatus("Couldn't score the regions. " + error.message);
-        return;
-      }
+    } else {
+        try {
+            const choices = {
+                filters: state.filters,
+                month: state.month,
+                preset_id: state.presetId
+            };
+            if (state.origin) {
+                choices.origin = state.origin;
+                choices.max_km = state.maxKm;
+            }
+            if (state.countries.length > 0) choices.countries = state.countries;
+
+            const data = await api("/api/match", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(choices)
+            });
+
+            if (request !== matchRequest) return;
+
+            state.ranked = data.results;
+            state.scores = {};
+
+            data.results.forEach((result) => {
+                state.scores[result.id] = result;
+            });
+
+            showStatus("");
+
+        } catch (error) {
+            if (request !== matchRequest) return;
+
+            state.scores = {};
+            state.ranked = [];
+
+            restyleRegions();
+            renderResults();
+            emit("match:updated", state);
+
+            showStatus(
+                "Couldn't score the regions. " + error.message
+            );
+
+            if (state.selected && state.view === "region") {
+                selectRegion(state.selected, {
+                    keepView: true
+                });
+            }
+
+            return;
+        }
     }
+
     restyleRegions(true);
     renderResults();
     emit("match:updated", state);
-    // Keep an open region card in step with the new filters or month.
-    if (state.selected && state.view === "region") selectRegion(state.selected, { keepView: true });
-  }
+
+    if (state.selected && state.view === "region") {
+        selectRegion(state.selected, {
+            keepView: true
+        });
+    }
+}
 
   function renderResults() {
     clearButton.hidden = !hasFilters();

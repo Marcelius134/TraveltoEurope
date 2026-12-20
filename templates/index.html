@@ -10,7 +10,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Marcellus&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/presets.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/comparison_export.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/comparison_export.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/trip_planner.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/trip_map.css') }}">
+ <script>
     // Apply the saved theme before the page paints, so it doesn't flash.
     try {
       if (localStorage.getItem("et-theme") === "warm") document.documentElement.dataset.theme = "warm";
@@ -46,7 +52,172 @@
         <p class="lead">Choose what you want from a trip. The regions that fit light up.</p>
       </header>
 
-      <div id="filter-list" class="filters"></div>
+
+
+<section class="destination-search" aria-labelledby="search-title">
+  <h2 id="search-title" class="section-title">
+    Find a destination
+  </h2>
+
+  <div class="destination-search__field">
+    <svg viewBox="0 0 24 24" width="20" height="20"
+         fill="none" stroke="currentColor"
+         stroke-width="1.8" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="m16 16 5 5"></path>
+    </svg>
+
+    <input
+      type="text"
+      id="destination-search-input"
+      placeholder="Search cities or regions..."
+      aria-label="Search cities or regions"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-controls="destination-search-results"
+      autocomplete="off"
+      maxlength="100"
+    >
+
+    <button
+      type="button"
+      id="destination-search-clear"
+      class="destination-search__clear"
+      aria-label="Clear search"
+      hidden
+    >×</button>
+  </div>
+
+  <div id="destination-search-panel"
+       class="destination-search__panel" hidden>
+
+    <ul id="destination-search-results"
+        class="destination-search__results"
+        role="listbox"
+        aria-label="Destination suggestions">
+    </ul>
+
+    <p id="destination-search-message"
+       class="destination-search__message"
+       role="status"></p>
+
+    <div class="destination-search__hint">
+      ↑ ↓ Navigate · Enter Select · Esc Close
+    </div>
+  </div>
+</section>
+
+
+
+<section class="trip-launcher"
+         aria-labelledby="trip-launcher-title">
+
+  <div class="trip-launcher__header">
+
+    <span class="trip-launcher__icon"
+          aria-hidden="true">
+      <svg viewBox="0 0 24 24"
+           width="24"
+           height="24"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.7"
+           stroke-linecap="round"
+           stroke-linejoin="round">
+        <rect x="3" y="6" width="18" height="15" rx="2"/>
+        <path d="M8 3v6M16 3v6M3 11h18"/>
+        <path d="m8 16 2 2 5-5"/>
+      </svg>
+    </span>
+
+    <div>
+      <h2 id="trip-launcher-title">
+        My Trip Planner
+      </h2>
+
+      <p>
+        Turn your discoveries into a journey.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="trip-launcher__footer">
+
+    <span id="trip-launcher-count"
+          class="trip-launcher__count">
+      No trips yet
+    </span>
+
+    <button type="button"
+            id="trip-planner-open"
+            class="trip-button trip-button--primary"
+            aria-controls="trip-planner"
+            aria-expanded="false">
+      Open planner
+      <span aria-hidden="true">&rarr;</span>
+    </button>
+
+  </div>
+
+</section>
+
+
+<section class="travel-presets" aria-labelledby="presets-title">
+
+    <details class="presets-disclosure" open>
+
+        <summary class="presets-header">
+            <span id="presets-title">
+                Travel Preferences
+            </span>
+
+            <span class="presets-chevron" aria-hidden="true">
+                <svg viewBox="0 0 24 24"
+                     width="18"
+                     height="18"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8">
+                    <path d="m6 9 6 6 6-6"/>
+                </svg>
+            </span>
+        </summary>
+
+        <p class="presets-description">
+            Pick a travel style or customize your filters.
+        </p>
+
+        <div id="preset-list"
+             class="preset-grid"
+             role="group"
+             aria-labelledby="presets-title">
+        </div>
+
+    </details>
+
+    <p id="preset-status"
+       class="preset-status"
+       role="status"
+       aria-live="polite">
+        Loading travel preferences...
+    </p>
+
+</section>
+
+<section class="custom-filters"
+         aria-labelledby="custom-filters-title">
+
+    <h2 id="custom-filters-title" class="section-title">
+        Customize Filters
+    </h2>
+
+    <div id="filter-list" class="filters"></div>
+
+</section>
+
+
 
       <section class="when" aria-labelledby="when-title">
         <h2 id="when-title" class="section-title">When are you going?</h2>
@@ -114,15 +285,392 @@
 
   <div id="compare-tray" class="tray" role="region" aria-label="Regions to compare" hidden></div>
 
-  <section id="compare" class="compare" role="dialog" aria-labelledby="compare-title" hidden>
-    <header class="compare__head">
-      <h2 id="compare-title" class="compare__title" tabindex="-1">Compare regions</h2>
-      <button type="button" id="compare-close" class="icon-button" aria-label="Close the comparison">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+
+<section id="compare" class="compare" role="dialog" aria-labelledby="compare-title" hidden>
+  <header class="compare__head">
+
+    <h2 id="compare-title" class="compare__title" tabindex="-1">
+      Compare regions
+    </h2>
+
+    <div class="compare__actions">
+
+
+      <button
+    type="button"
+    id="compare-export-pdf"
+    class="compare-export compare-export--pdf"
+    aria-label="Download comparison as PDF"
+    title="Download a formatted PDF comparison report"
+    disabled
+>
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <path d="M14 2v6h6"/>
+        <path d="M12 11v6"/>
+        <path d="m9 14 3 3 3-3"/>
+    </svg>
+
+    <span id="compare-export-pdf-label">
+        Export PDF
+    </span>
+</button>
+
+      <button
+        type="button"
+        id="compare-close"
+        class="icon-button"
+        aria-label="Close the comparison"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M6 6l12 12M18 6L6 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+        </svg>
       </button>
-    </header>
-    <div id="compare-body" class="compare__body"></div>
-  </section>
+
+    </div>
+  </header>
+
+  <div
+    id="compare-export-status"
+    class="compare-export-status"
+    role="status"
+    aria-live="polite"
+    hidden
+  ></div>
+
+  <div id="compare-body" class="compare__body"></div>
+</section>
+
+<!-- ---------- Personal Trip Planner ---------- -->
+
+<section id="trip-planner"
+         class="trip-planner"
+         role="region"
+         aria-labelledby="trip-planner-title"
+         hidden>
+
+  <!-- Panel header -->
+
+  <header class="trip-planner__header">
+
+    <div class="trip-planner__heading">
+
+      <p class="trip-planner__eyebrow">
+        YOUR NEXT ADVENTURE
+      </p>
+
+      <h2 id="trip-planner-title" tabindex="-1">
+        My Trip Planner
+      </h2>
+
+      <p class="trip-planner__subtitle">
+        Discover, organize and plan your European journey.
+      </p>
+
+    </div>
+
+    <div class="trip-planner__header-actions">
+
+      <button type="button"
+              id="trip-new"
+              class="trip-button trip-button--primary">
+        + New trip
+      </button>
+
+      <button type="button"
+              id="trip-planner-close"
+              class="icon-button"
+              aria-label="Close trip planner">
+
+        <svg viewBox="0 0 24 24"
+             width="20"
+             height="20"
+             aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"/>
+        </svg>
+
+      </button>
+
+    </div>
+
+  </header>
+
+  <!-- Status messages -->
+
+  <div id="trip-status"
+       class="trip-status"
+       role="status"
+       aria-live="polite"
+       hidden>
+  </div>
+
+  <!-- Main content -->
+
+  <div class="trip-planner__body">
+
+    <!-- Saved trip collection -->
+
+    <section class="trip-collection"
+             aria-labelledby="trip-collection-title">
+
+      <div class="trip-section-heading">
+
+        <h3 id="trip-collection-title">
+          My trips
+        </h3>
+
+        <span id="trip-collection-count">
+          0 trips
+        </span>
+
+      </div>
+
+      <div id="trip-list"
+           class="trip-list">
+      </div>
+
+    </section>
+
+    <!-- Empty state -->
+
+    <section id="trip-empty"
+             class="trip-empty">
+
+      <div class="trip-empty__icon"
+           aria-hidden="true">
+
+        <svg viewBox="0 0 24 24"
+             width="42"
+             height="42"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.4"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+          <rect x="4" y="7" width="16" height="14" rx="3"/>
+          <path d="M9 7V4h6v3M9 11v6M15 11v6"/>
+        </svg>
+
+      </div>
+
+      <h3>Your adventure starts here</h3>
+
+      <p>
+        Create your first trip, choose your travel dates
+        and organize destinations day by day.
+      </p>
+
+      <button type="button"
+              id="trip-empty-create"
+              class="trip-button trip-button--primary">
+        + Create your first trip
+      </button>
+
+    </section>
+
+    <!-- Create / edit trip form -->
+
+    <section id="trip-form-panel"
+             class="trip-form-panel"
+             aria-labelledby="trip-form-title"
+             hidden>
+
+      <div class="trip-section-heading">
+
+        <h3 id="trip-form-title">
+          Create a new trip
+        </h3>
+
+      </div>
+
+      <form id="trip-form">
+
+        <div class="trip-field">
+
+          <label for="trip-name">
+            Trip name
+          </label>
+
+          <input type="text"
+                 id="trip-name"
+                 name="name"
+                 placeholder="e.g. Summer in Europe"
+                 maxlength="100"
+                 required>
+
+        </div>
+
+        <div class="trip-form__dates">
+
+          <div class="trip-field">
+
+            <label for="trip-start-date">
+              Start date
+            </label>
+
+            <input type="date"
+                   id="trip-start-date"
+                   name="start_date"
+                   required>
+
+          </div>
+
+          <div class="trip-field">
+
+            <label for="trip-end-date">
+              End date
+            </label>
+
+            <input type="date"
+                   id="trip-end-date"
+                   name="end_date"
+                   required>
+
+          </div>
+
+        </div>
+
+        <p id="trip-duration-preview"
+           class="trip-form__hint"
+           aria-live="polite">
+          Choose your travel dates.
+        </p>
+
+        <div class="trip-field">
+
+          <label for="trip-notes">
+            Trip notes (optional)
+          </label>
+
+          <textarea id="trip-notes"
+                    name="notes"
+                    rows="3"
+                    maxlength="2000"
+                    placeholder="Ideas, reminders and travel plans..."></textarea>
+
+        </div>
+
+        <p id="trip-form-error"
+           class="trip-form__error"
+           role="alert"
+           hidden>
+        </p>
+
+        <div class="trip-form__actions">
+
+          <button type="button"
+                  id="trip-form-cancel"
+                  class="trip-button">
+            Cancel
+          </button>
+
+          <button type="submit"
+                  id="trip-form-submit"
+                  class="trip-button trip-button--primary">
+            Create trip
+          </button>
+
+        </div>
+
+      </form>
+
+    </section>
+
+    <!-- Active trip -->
+
+    <section id="trip-workspace"
+             class="trip-workspace"
+             aria-label="Active trip"
+             hidden>
+
+      <!-- Trip overview -->
+
+      <div id="trip-overview"
+           class="trip-overview">
+      </div>
+
+      <!-- Summary statistics -->
+
+      <div id="trip-summary"
+           class="trip-summary"
+           aria-label="Trip statistics">
+      </div>
+
+      <!-- Planning progress -->
+
+      <div id="trip-progress"
+           class="trip-progress">
+      </div>
+
+      <!-- Daily itinerary -->
+
+      <section class="trip-itinerary"
+               aria-labelledby="trip-itinerary-title">
+
+        <div class="trip-section-heading">
+
+          <h3 id="trip-itinerary-title">
+            Daily itinerary
+          </h3>
+
+          <span id="trip-itinerary-count"></span>
+
+        </div>
+
+        <div id="trip-day-list"
+             class="trip-day-list">
+        </div>
+
+      </section>
+
+      <!-- Trip actions -->
+
+      <footer class="trip-workspace__footer">
+
+        <button type="button"
+                id="trip-show-map"
+                class="trip-button"
+                disabled>
+          Show on map
+        </button>
+
+        <button type="button"
+                id="trip-export-pdf"
+                class="trip-button trip-button--primary"
+                disabled>
+          Export PDF
+        </button>
+
+      </footer>
+
+    </section>
+
+  </div>
+
+</section>
+
+<!-- ---------- End Personal Trip Planner ---------- -->
+
 
   <p id="status" class="status" role="status" hidden></p>
 
@@ -136,5 +684,9 @@
   <script src="{{ url_for('static', filename='js/similar.js') }}"></script>
   <script src="{{ url_for('static', filename='js/surprise.js') }}"></script>
   <script src="{{ url_for('static', filename='js/share.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/search.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/trip_planner.js') }}"></script>
+<script src="{{ url_for('static', filename='js/trip_map.js') }}"></script>
 </body>
 </html>

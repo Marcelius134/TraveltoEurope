@@ -288,6 +288,28 @@ def score_all(regions, filters, month=None, origin=None, max_km=None, countries=
     return results
 
 
+def apply_limits(results, regions, origin=None, max_km=None, countries=None):
+    """Add the distance and country limits to results that are already scored.
+
+    Used for travel-profile (preset) results, which are scored elsewhere. The
+    order of the scored results is kept; regions outside a limit go last.
+    """
+    origin, max_km = validate_distance(origin, max_km)
+    countries = validate_countries(countries, regions)
+    by_id = {region["id"]: region for region in regions}
+    for result in results:
+        region = by_id[result["id"]]
+        result["outside"] = []
+        if origin:
+            result["distance_km"] = region_distance(region, origin)
+            if max_km is not None and result["distance_km"] > max_km:
+                result["outside"].append("distance")
+        if countries and region["country"] not in countries:
+            result["outside"].append("country")
+    results.sort(key=lambda r: bool(r["outside"]))  # stable: keeps the scored order
+    return results
+
+
 def score_by_month(region, filters):
     """Score one region for each month of the year: twelve scores, January first.
 
