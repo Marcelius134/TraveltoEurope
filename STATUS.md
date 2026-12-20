@@ -1,6 +1,7 @@
 # Status
 
-Last updated: 19 December 2026
+Last updated: 20 December 2026
+
 ## Done and working
 
 - Flask app with a JSON API
@@ -13,6 +14,7 @@ Last updated: 19 December 2026
 - Place pins with a matching list; hovering or clicking one highlights the other
 - Distance filter: start from Istanbul, Ankara or Izmir and keep regions within 250 to 5,000 km
 - Country filter: keep the map to one or a few countries
+- Travel profiles work together with the distance and country limits; shared links keep all of them
 - Compare two or three regions side by side; compared regions have a purple outline on the map
 - Save regions and cities; the list is kept in the browser; saved regions carry a heart on the map
 - "Regions like this" in the region card: the five most similar regions
@@ -22,9 +24,8 @@ Last updated: 19 December 2026
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
 - Start scripts: `run.bat` and `run.sh`
-- 134 tests without a browser and 31 in a real browser
-- 1243 passing automated Python tests, including 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests and 551 personal trip planner tests; 1 skipped
-- 20 existing browser tests
+- 1,300 tests without a browser and 31 in a real browser (run `python -m pytest`; the browser tests need `requirements-browser.txt`)
+  - includes 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests, 551 personal trip planner tests and 21 tests for travel profiles combined with the distance and country limits
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
 
 - Region and city search with autocomplete suggestions
