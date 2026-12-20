@@ -7,7 +7,7 @@ Read this file, then `STATUS.md` (what is real data and what is an estimate), th
 ## Start here
 
 1. Run the app: double-click `run.bat` on Windows, or run `./run.sh` on Mac and Linux. The first run sets everything up and opens http://127.0.0.1:5000. `README.md` has the manual steps if the script fails.
-2. Click around for five minutes: choose two filters and a month, open a lit region, open one of its cities, compare two regions, save one, switch the theme.
+2. Click around for five minutes: choose a travel profile, set a distance limit, open a lit region, open one of its cities, compare two regions and download the PDF, save one, plan a short trip, switch the theme.
 3. Run the tests: `venv\Scripts\python -m pytest` (Windows) or `venv/bin/python -m pytest`. Everything should pass before you change anything.
 4. Read "How a click travels" below, then open the one or two files your task touches.
 
@@ -19,11 +19,16 @@ A visitor chooses what they want from a trip. Every region of Europe gets a scor
 
 | Feature | Where the visitor sees it |
 |---|---|
+| Search for a region or city by name | Top of the right panel |
+| Six travel profiles (Beach Holiday and others) with suggested months | "Travel Preferences" in the right panel |
 | Six filters, a month and a fit line | Right panel |
+| Distance from Istanbul, Ankara or Izmir, and a country filter | Right panel, under the month |
 | Glowing regions and a ranked list | Map and right panel |
 | Region card: fit, best months, climate, cities | Left panel after clicking a region |
 | City card: notes, place pins and a list | Left panel after clicking a city |
-| Compare two or three regions | "Compare" on a region card, then the tray over the map |
+| Regions like this, and "Surprise me" | Region card; the button in the right panel |
+| Compare two or three regions, download as PDF | "Compare" on a region card, then the tray over the map |
+| Trip planner: days, places, activities, notes, a map and a PDF | "My Trip Planner" box at the top of the right panel |
 | Saved regions and cities | "Save" on a card, then the list in the right panel |
 | A link that reopens the same view | The address bar, or "Copy a link to this view" |
 | Night and warm themes | Moon and sun buttons, top right |
@@ -37,6 +42,7 @@ A visitor chooses what they want from a trip. Every region of Europe gets a scor
  choose "Hot"                                                     regions.json
    app.js: toggleFilter()                                         cities.json
    app.js: runMatch()   ── POST /api/match ──▶ matcher.score_all  places.json
+                           (with a profile: preset_matcher + matcher.apply_limits)
                         ◀── a score per region ──                    ▲
    app.js: restyleRegions(), renderResults()                         │ read once at start
    emit("match:updated")                                             │ by store.py
@@ -45,7 +51,7 @@ A visitor chooses what they want from a trip. Every region of Europe gets a scor
      compare.js refreshes an open comparison                      writes these three files
 ```
 
-The server holds no state between requests. Filters, month, fit line, the open card, saved places and the theme all live in the browser.
+The server holds no state between requests. Filters, profile, limits, month, fit line, the open card, saved places, planned trips and the theme all live in the browser.
 
 ## Where things are
 
@@ -56,6 +62,12 @@ The server holds no state between requests. Filters, month, fit line, the open c
 | `app.py` | The Flask app: one page and the JSON API. No scoring logic. |
 | `matcher.py` | The filter definitions and every scoring rule. No Flask code, so it can be read and tested alone. |
 | `store.py` | Loads the three JSON files once and answers lookups. |
+| `similar.py` | Finds the regions most like a given one ("Regions like this"). |
+| `presets.py` | The six travel profiles: their filters, weights and good months. |
+| `preset_matcher.py` | Scoring with a travel profile, including which regions are eligible. |
+| `search.py` | Name search with accents and other spellings. |
+| `comparison_export.py`, `comparison_pdf.py` | The comparison report, as CSV and as PDF (ReportLab). |
+| `trip_planner.py`, `trip_planner_pdf.py` | Checks and statistics for a planned trip, and its PDF itinerary. |
 | `scripts/build_data.py` | Entry point of the data build; runs the steps below in order. |
 | `scripts/common.py` | Shared helpers: `fetch` (download with cache and retries), JSON read and write, country names. |
 | `scripts/geometry.py` | Region outlines, area, coast share, mountain share. |
@@ -78,6 +90,11 @@ Plain scripts, no build step and no framework. `app.js` creates one shared objec
 | `static/js/compare.js` | The Compare button, the tray over the map and the comparison table. |
 | `static/js/saved.js` | The Save button and the Saved list. Stored in the browser only. |
 | `static/js/share.js` | Keeps the address in step with the view, reads it on load, and the copy-link button. |
+| `static/js/similar.js` | "Regions like this" in the region card. |
+| `static/js/surprise.js` | The "Surprise me" button. |
+| `static/js/search.js` | The search box and its suggestions. |
+| `static/js/presets.js` | The travel profile panel and the suggested months. |
+| `static/js/trip_planner.js`, `static/js/trip_map.js` | The trip planner and its map. Trips are stored in the browser. |
 
 ### Events
 
@@ -96,8 +113,10 @@ Scripts talk through `ET.on(name, handler)` and `ET.emit(name, payload)`.
 | `basemap:changed` | Dark, terrain or satellite was chosen | `{ name }` |
 | `compare:changed` | The comparison list changed, or the comparison opened or closed | `{ ids }` |
 | `saved:changed` | A place was saved or removed | `{ saved }` |
+| `trip:changed` | A planned trip was created or changed | `{ tripId }` |
+| `trip:opened`, `trip:closed` | The trip planner opened or closed | `{}` |
 
-`ET.state` holds what is on screen: `filters`, `month`, `threshold`, `scores`, `ranked`, `selected` (open region id), `view` (`"region"`, `"city"` or `null`), `cityId`, `basemap`, `compare`, `compareOpen`.
+`ET.state` holds what is on screen: `filters`, `presetId` (a travel profile or `null`), `origin`, `maxKm`, `countries`, `month`, `threshold`, `scores`, `ranked`, `selected` (open region id), `view` (`"region"`, `"city"` or `null`), `cityId`, `basemap`, `compare`, `compareOpen`.
 
 ### Styles
 
@@ -147,6 +166,10 @@ Push a button to `actions` in the same event. Use the class `action-button`. `sa
 3. Read the new file in `scripts/merge.py` and record where each value came from in `sources`.
 4. Test the parsing functions with a small made-up answer. `tests/test_fetch.py` shows how to stand in for the network.
 
+### Call `ET.applyState`
+
+`ET.applyState(choices)` sets several choices at once and runs the match. It changes `origin`, `maxKm` and `countries` only when `choices` names them, so a caller that leaves them out keeps the visitor's limits. `presets.js` relies on this. A shared link names all of them.
+
 ### Add an API address
 
 Add a function in `app.py` inside `create_app`. Return `jsonify({"error": "..."})` with a 400 or 404 for bad input; the page shows that text to the visitor. Test it in `tests/test_app.py`.
@@ -158,6 +181,11 @@ Add a function in `app.py` inside `create_app`. Return `jsonify({"error": "..."}
 | `pytest` | Everything that is installed. |
 | `pytest tests/test_matcher.py` | Scoring rules. |
 | `pytest tests/test_app.py` | The API. |
+| `pytest tests/test_apply_limits.py` | Travel profiles together with the distance and country limits. |
+| `pytest tests/test_presets.py tests/test_preset_matcher.py` | Travel profiles and their scoring. |
+| `pytest tests/test_search.py` | Name search. |
+| `pytest tests/test_comparison_*.py` | The comparison report, CSV and PDF. |
+| `pytest tests/test_trip_planner*.py` | The trip planner and its PDF. |
 | `pytest tests/test_data.py` | The data files agree with each other. |
 | `pytest tests/test_scripts.py tests/test_fetch.py` | Build-script parsing and download handling, with no network. |
 | `pytest tests/browser` | The page in a real Chromium. |
@@ -188,7 +216,9 @@ Change these only on purpose, as a team.
 - The map never zooms by itself when filters change. It moves only when the visitor opens something.
 - A region with no data for a chosen filter gets no score and a dashed outline. It is not treated as a bad match.
 - The app runs on a laptop for the demo. The phone layout from an earlier stage is still in the stylesheet (`@media (max-width: 820px)`) but the newer features were not designed or tested for it.
-- No accounts and no database. Saved places stay in the visitor's browser.
+- No accounts and no database. Saved places and planned trips stay in the visitor's browser.
+- A travel profile is a set of filters with its own scoring. Changing any filter by hand drops the profile; the distance and country limits stay.
+- The PDF reports are made on the server with ReportLab and the DejaVu fonts in `static/fonts/`, so letters such as ğ, ş and ü print correctly.
 
 ## Working together
 

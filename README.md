@@ -10,6 +10,8 @@ Term project for the course "Web Programming with Python and Git".
 
 ## What it does
 
+- **Search.** Type a region or city name; accents and other spellings work (Sevilla or Seville, München or Munich). Arrow keys and Enter pick a result.
+- **Travel profiles.** Six ready-made sets of filters: Beach Holiday, Nature Escape, Cultural Trip, Quiet Retreat, Winter Escape and Balanced Trip. Each has its own scoring and suggests the best months. A profile works together with the distance and country limits.
 - **Filters.** Temperature, rainfall, sea and coast, mountains and wild nature, historic feel, crowds, plus a month and a "how close a fit" line.
 - **Distance from Turkey.** Set off from Istanbul, Ankara or Izmir and choose how far you will go (250 to 5,000 km). Regions further away stay dark, and the list, the card and the comparison show the distance.
 - **Countries.** Keep the map to one or a few countries. With none chosen, every country counts.
@@ -17,7 +19,8 @@ Term project for the course "Web Programming with Python and Git".
 - **Regions like this.** The region card lists the five regions most like it in climate, coast, nature, history and crowds.
 - **Surprise me.** Opens a random region among those that fit, or any region when nothing is chosen.
 - **City card.** Notes on the city and places to see, as pins on the map and a list beside it.
-- **Compare.** Two or three regions side by side. Regions in the comparison get a purple outline on the map.
+- **Compare.** Two or three regions side by side. Regions in the comparison get a purple outline on the map. The comparison downloads as a PDF report.
+- **Trip planner.** Plan a trip day by day: regions and cities to visit, activities and notes, shown on a map and downloaded as a PDF itinerary. Trips are kept in your browser (up to 30).
 - **Saved.** Keep regions and cities in a list. It stays in your browser. Saved regions carry a small heart on the map.
 - **Links.** The address follows what you are looking at, so a copied link opens the same view for someone else.
 - **Looks.** A night and a warm theme, and dark, terrain and satellite base maps.
@@ -31,7 +34,7 @@ The pictures were taken where the base map could not load, so the background beh
 
 ## Run it
 
-You need Python 3.10 or newer and an internet connection (the base map and fonts come from other servers).
+You need Python 3.10 or newer and an internet connection (the base map and fonts come from other servers). `requirements.txt` also installs ReportLab, which makes the PDF reports.
 
 **The short way.** On Windows, double-click `run.bat`. On Mac or Linux, run `./run.sh`. The first run sets everything up, then the app opens in your browser.
 
@@ -83,6 +86,10 @@ You can also run one step at a time:
  static/js/app.js     ──────▶    /api/meta
    filter panel, map,            /api/match     ──▶ matcher.py ──┐
    region card                   /api/regions                    │
+ static/js/presets.js ──────▶    /api/presets   ──▶ preset_matcher.py
+ static/js/search.js  ──────▶    /api/search    ──▶ search.py
+ static/js/compare.js ──────▶    /api/compare/export/pdf ──▶ comparison_pdf.py
+ static/js/trip_planner.js ─▶    /api/trips/... ──▶ trip_planner.py, trip_planner_pdf.py
  static/js/cities.js  ──────▶    /api/cities    ──▶ store.py ────┼──▶ data/regions.json
    city dots, city card                                          │    data/cities.json
  static/js/places.js                                             │    data/places.json
@@ -94,7 +101,7 @@ You can also run one step at a time:
 
 1. The page asks `/api/meta` which filters exist and draws the panel from the answer.
 2. Each time a filter or the month changes, the page posts the choices to `/api/match`.
-3. `matcher.py` scores all 328 regions and returns the list, best first. A distance or country limit marks the regions outside it, which keep their score but never light up.
+3. `matcher.py` scores all 328 regions and returns the list, best first. With a travel profile, `preset_matcher.py` scores them instead and `matcher.apply_limits()` adds the distance and country limits. A region outside a limit keeps its score but never lights up.
 4. The page lights up every region at or above the fit threshold. Moving the threshold slider needs no new request.
 5. Clicking a region, city or place asks the API for that one record. A region card also asks `/api/regions/<id>/similar`, which `similar.py` answers.
 
@@ -106,12 +113,19 @@ The scoring rule is described in `SCHEMA.md`. All of it lives in `matcher.py`, w
 app.py              Flask app: pages and JSON API
 matcher.py          Filter definitions, scoring, distance and country limits
 similar.py          Finds the regions most like a given one
+presets.py          The six travel profiles
+preset_matcher.py   Scoring with a travel profile
+search.py           Region and city search by name
+comparison_export.py, comparison_pdf.py   The comparison report (CSV and PDF)
+trip_planner.py, trip_planner_pdf.py      Trip checks, statistics and the PDF itinerary
 store.py            Loads the JSON data files
 templates/          The single HTML page
 static/css/         Styles
 static/js/          app.js (map, filters, regions) and one file per feature:
                     cities.js, places.js, year.js, compare.js, saved.js, share.js,
-                    similar.js, surprise.js
+                    similar.js, surprise.js, search.js, presets.js,
+                    trip_planner.js, trip_map.js
+static/fonts/       DejaVu fonts for the PDF reports
 static/geo/         Region outlines (generated)
 static/vendor/      Leaflet 1.9.4
 data/               regions.json, cities.json, places.json (generated)
@@ -128,13 +142,20 @@ run.bat, run.sh     Set up and start in one step
 | Method and path | Returns |
 |---|---|
 | `GET /api/meta` | Filter names, level labels, month names, default threshold, starting cities, distance range, countries |
-| `POST /api/match` | Body `{"filters": {"coast": "high"}, "month": 7}`, optionally with `"origin": "istanbul"`, `"max_km": 1500` and `"countries": ["IT", "EL"]`. A score per region, its distance when an origin is given, and `outside` naming the limits it falls outside |
+| `POST /api/match` | Body `{"filters": {"coast": "high"}, "month": 7}`, optionally with `"preset_id": "beach"` (the filters must then be that profile's), `"origin": "istanbul"`, `"max_km": 1500` and `"countries": ["IT", "EL"]`. A score per region, its distance when an origin is given, and `outside` naming the limits it falls outside |
 | `GET /api/regions` | Id, name, country and centre of every region |
 | `GET /api/regions/<id>?month=7` | One region with climate, levels and cities |
 | `GET /api/regions/<id>/similar?count=5` | The regions most like this one (1 to 10), each with how alike it is in percent |
 | `POST /api/regions/<id>/year` | Body `{"filters": {...}}`. The region's score in each of the twelve months |
 | `GET /api/cities` | Every city, briefly |
 | `GET /api/cities/<id>` | One city with notes and places |
+| `GET /api/search?q=sevilla` | Up to eight regions and cities whose names match |
+| `GET /api/presets`, `GET /api/presets/<id>` | The travel profiles, or one of them |
+| `POST /api/presets/<id>/season` | Body `{"month": 7}`. Whether the month suits the profile and the recommended months |
+| `POST /api/compare/export/pdf` | Body `{"region_ids": [...], "filters": {...}, "month": 7, "threshold": 70, "preset_id": null}`. The comparison report as a PDF (`/api/compare/export` gives CSV) |
+| `POST /api/trips/create`, `/update`, `/destination`, `/activity`, `/notes`, `/summary`, `/validate`, `/validate-saved` | Check and update a planned trip; the browser keeps the trip |
+| `POST /api/trips/export/pdf` | Body `{"trip": {...}}`. The trip itinerary as a PDF |
+| `GET /api/health` | `{"status": "ok", "regions": 328}` when the app runs |
 
 ## Test it
 
@@ -144,7 +165,7 @@ pytest
 
 The tests cover the scoring, the API, the consistency of the data files, and the parsing and download handling in the build scripts. They never use the network.
 
-Thirty-one more tests drive the page in a real browser. They are skipped unless Playwright is installed:
+Thirty-six more tests drive the page in a real browser. They are skipped unless Playwright is installed:
 
 ```bash
 pip install -r requirements-browser.txt
@@ -174,10 +195,12 @@ The address holds the view, so it can be bookmarked or sent:
 ```
 /?temperature=high&coast=high&month=7&fit=80&region=ES61
 /?coast=high&from=istanbul&maxkm=1500&countries=EL,HR
+/?preset=winter&temperature=low&nature=high&month=1&from=ankara&maxkm=2000
 ```
 
 | Part | Meaning |
 |---|---|
+| `preset` | A travel profile: `beach`, `nature`, `cultural`, `quiet`, `winter` or `balanced`. It counts only when the filters in the link are that profile's |
 | `temperature`, `rainfall`, `coast`, `nature`, `historic`, `crowd` | `low`, `medium` or `high` |
 | `month` | 1 to 12 |
 | `fit` | The fit line, 50 to 95 |
