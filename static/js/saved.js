@@ -1,5 +1,6 @@
 // EuropeTravel: save regions and cities to come back to.
 // The list lives in this browser only (localStorage); nothing is sent to the server.
+// Saved regions also carry a small heart on the map.
 (function () {
   "use strict";
 
@@ -114,7 +115,7 @@
   }
 
   function scoreOf(entry) {
-    if (entry.kind !== "region" || !ET.hasFilters()) return null;
+    if (entry.kind !== "region" || !ET.hasPreferences()) return null;
     const result = state.scores[entry.id];
     return result && result.score !== null ? result.score + "%" : null;
   }
@@ -157,6 +158,35 @@
 
   on("match:updated", render);
   render();
+
+  // ---------- Hearts on the map ----------
+
+  // A small heart sits on every saved region, above the outlines and below the city dots.
+  const markPane = ET.map.createPane("marks");
+  markPane.style.zIndex = 455;
+  const markLayer = L.layerGroup().addTo(ET.map);
+
+  function renderMarks() {
+    markLayer.clearLayers();
+    saved
+      .filter((entry) => entry.kind === "region" && state.names[entry.id] && state.names[entry.id].centroid)
+      .forEach((entry) => {
+        const [lat, lon] = state.names[entry.id].centroid;
+        L.marker([lat, lon], {
+          pane: "marks",
+          icon: L.divIcon({ className: "saved-mark", html: HEART_FULL, iconSize: [22, 22], iconAnchor: [11, 11] }),
+          title: entry.name + " (saved)",
+          alt: entry.name + " (saved)",
+          keyboard: false,
+        })
+          .on("click", () => ET.selectRegion(entry.id))
+          .addTo(markLayer);
+      });
+  }
+
+  // The region names (and their centres) arrive with "ready".
+  on("ready", renderMarks);
+  on("saved:changed", renderMarks);
 
   ET.savedPlaces = () => saved.slice();
 })();

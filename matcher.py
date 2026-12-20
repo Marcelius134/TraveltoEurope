@@ -4,7 +4,12 @@ The page sends the chosen filters, for example
     {"temperature": "high", "coast": "high", "crowd": "low"}
 and optionally a month (1 to 12). Every region gets a score from 0 to 100,
 or None when the region has no data for one of the chosen filters.
+
+A trip can also be limited to regions within a distance of a Turkish city,
+or to a few countries. Regions past a limit keep their score but are marked
+"outside".
 """
+import math
 
 # Each level is one third of the 0 to 1 scale: (start, end).
 LEVEL_BANDS = {"low": (0.0, 1 / 3), "medium": (1 / 3, 2 / 3), "high": (2 / 3, 1.0)}
@@ -62,6 +67,19 @@ RAIN_WET_MM = 120.0
 
 DEFAULT_THRESHOLD = 70
 
+# Where a trip from Turkey starts: the centre of each city.
+ORIGINS = {
+    "istanbul": {"label": "Istanbul", "lat": 41.0082, "lon": 28.9784},
+    "ankara": {"label": "Ankara", "lat": 39.9334, "lon": 32.8597},
+    "izmir": {"label": "Izmir", "lat": 38.4237, "lon": 27.1428},
+}
+# The distance slider. 5000 km reaches every region, the Azores included.
+DISTANCE_MIN_KM = 250
+DISTANCE_MAX_KM = 5000
+DISTANCE_STEP_KM = 250
+DISTANCE_DEFAULT_KM = 2000
+EARTH_RADIUS_KM = 6371.0
+
 
 class FilterError(ValueError):
     """The request named a filter, level or month that does not exist."""
@@ -88,6 +106,65 @@ def validate(filters, month):
         if isinstance(month, bool) or not isinstance(month, int) or not 1 <= month <= 12:
             raise FilterError("'month' must be a number from 1 to 12, or null for summer.")
     return clean, month
+
+
+def validate_distance(origin, max_km):
+    """Check the distance part of a request and return (origin, max_km).
+
+    An origin alone only adds each region's distance to the answer; with
+    max_km as well, regions further away are left outside.
+    """
+    if origin is None:
+        if max_km is not None:
+            raise FilterError("'max_km' needs an 'origin' to measure from.")
+        return None, None
+    if origin not in ORIGINS:
+        raise FilterError(f"Unknown origin '{origin}'. Use one of: {', '.join(ORIGINS)}.")
+    if max_km is None:
+        return origin, None
+    if isinstance(max_km, bool) or not isinstance(max_km, (int, float)):
+        raise FilterError("'max_km' must be a number of kilometres.")
+    if not DISTANCE_MIN_KM <= max_km <= DISTANCE_MAX_KM:
+        raise FilterError(f"'max_km' must be from {DISTANCE_MIN_KM} to {DISTANCE_MAX_KM}.")
+    return origin, max_km
+
+
+def country_list(regions):
+    """Every country in the data, by name, with how many regions it has."""
+    countries = {}
+    for region in regions:
+        entry = countries.setdefault(region["country"], {"code": region["country"], "name": region["country_name"], "regions": 0})
+        entry["regions"] += 1
+    return sorted(countries.values(), key=lambda entry: entry["name"])
+
+
+def validate_countries(countries, regions):
+    """Check the country part of a request and return a set of codes (empty for all)."""
+    if countries is None:
+        return set()
+    if not isinstance(countries, list) or not all(isinstance(code, str) for code in countries):
+        raise FilterError("'countries' must be a list of country codes such as [\"IT\", \"ES\"].")
+    known = {region["country"] for region in regions}
+    unknown = [code for code in countries if code not in known]
+    if unknown:
+        raise FilterError(f"Unknown country code '{unknown[0]}'. Use the codes listed in /api/meta.")
+    return set(countries)
+
+
+def distance_km(lat1, lon1, lat2, lon2):
+    """Straight-line (great-circle) distance between two points, in kilometres."""
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    d_phi = phi2 - phi1
+    d_lambda = math.radians(lon2 - lon1)
+    a = math.sin(d_phi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(a))
+
+
+def region_distance(region, origin):
+    """Kilometres from a starting city to the middle of a region, rounded."""
+    start = ORIGINS[origin]
+    lat, lon = region["centroid"]
+    return round(distance_km(start["lat"], start["lon"], lat, lon))
 
 
 def climate_value(region, kind, month=None):
@@ -168,13 +245,44 @@ def score_region(region, filters, month=None):
     return {"id": region["id"], "score": score, "matches": matches, "missing": missing, "_depth": depth}
 
 
-def score_all(regions, filters, month=None):
-    """Score every region. Returns a list ordered best first, unknown last."""
+def score_all(regions, filters, month=None, origin=None, max_km=None, countries=None):
+    """Score every region. Returns a list ordered best first, unknown last.
+
+    With an origin, each result also carries "distance_km". With max_km too,
+    regions further away get "distance" in their "outside" list and go last.
+    With countries, regions of other countries get "country" in that list.
+    """
     filters, month = validate(filters, month)
-    results = [score_region(region, filters, month) for region in regions]
-    # Best score first; equal scores are ordered by how firmly the region sits
+    origin, max_km = validate_distance(origin, max_km)
+    countries = validate_countries(countries, regions)
+    limited = max_km is not None or bool(countries)
+    results = []
+    for region in regions:
+        result = score_region(region, filters, month)
+        result["outside"] = []
+        if origin:
+            result["distance_km"] = region_distance(region, origin)
+            if max_km is not None and result["distance_km"] > max_km:
+                result["outside"].append("distance")
+        if countries and region["country"] not in countries:
+            result["outside"].append("country")
+        if limited and not filters:
+            # Only a limit was chosen: every region inside it fits fully.
+            result["score"] = 100
+        results.append(result)
+    # Regions inside the limits first, then best score. Equal scores are
+    # ordered by distance (closest first), then by how firmly the region sits
     # in the wanted range, then by id so the order never changes between runs.
-    results.sort(key=lambda r: (r["score"] is None, -(r["score"] or 0), -r["_depth"], r["id"]))
+    results.sort(
+        key=lambda r: (
+            bool(r["outside"]),
+            r["score"] is None,
+            -(r["score"] or 0),
+            r.get("distance_km", 0),
+            -r["_depth"],
+            r["id"],
+        )
+    )
     for result in results:
         del result["_depth"]
     return results

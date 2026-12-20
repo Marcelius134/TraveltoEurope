@@ -11,10 +11,14 @@ Term project for the course "Web Programming with Python and Git".
 ## What it does
 
 - **Filters.** Temperature, rainfall, sea and coast, mountains and wild nature, historic feel, crowds, plus a month and a "how close a fit" line.
+- **Distance from Turkey.** Set off from Istanbul, Ankara or Izmir and choose how far you will go (250 to 5,000 km). Regions further away stay dark, and the list, the card and the comparison show the distance.
+- **Countries.** Keep the map to one or a few countries. With none chosen, every country counts.
 - **Region card.** Why the region fits, which months fit best, its climate through the year and its main cities.
+- **Regions like this.** The region card lists the five regions most like it in climate, coast, nature, history and crowds.
+- **Surprise me.** Opens a random region among those that fit, or any region when nothing is chosen.
 - **City card.** Notes on the city and places to see, as pins on the map and a list beside it.
-- **Compare.** Two or three regions side by side.
-- **Saved.** Keep regions and cities in a list. It stays in your browser.
+- **Compare.** Two or three regions side by side. Regions in the comparison get a purple outline on the map.
+- **Saved.** Keep regions and cities in a list. It stays in your browser. Saved regions carry a small heart on the map.
 - **Links.** The address follows what you are looking at, so a copied link opens the same view for someone else.
 - **Looks.** A night and a warm theme, and dark, terrain and satellite base maps.
 
@@ -90,22 +94,24 @@ You can also run one step at a time:
 
 1. The page asks `/api/meta` which filters exist and draws the panel from the answer.
 2. Each time a filter or the month changes, the page posts the choices to `/api/match`.
-3. `matcher.py` scores all 328 regions and returns the list, best first.
+3. `matcher.py` scores all 328 regions and returns the list, best first. A distance or country limit marks the regions outside it, which keep their score but never light up.
 4. The page lights up every region at or above the fit threshold. Moving the threshold slider needs no new request.
-5. Clicking a region, city or place asks the API for that one record.
+5. Clicking a region, city or place asks the API for that one record. A region card also asks `/api/regions/<id>/similar`, which `similar.py` answers.
 
-The scoring rule is described in `SCHEMA.md`. All of it lives in `matcher.py`, which has no Flask code in it and can be read and tested on its own.
+The scoring rule is described in `SCHEMA.md`. All of it lives in `matcher.py`, which has no Flask code in it and can be read and tested on its own. The same goes for `similar.py`.
 
 ## Project layout
 
 ```
 app.py              Flask app: pages and JSON API
-matcher.py          Filter definitions and scoring
+matcher.py          Filter definitions, scoring, distance and country limits
+similar.py          Finds the regions most like a given one
 store.py            Loads the JSON data files
 templates/          The single HTML page
 static/css/         Styles
 static/js/          app.js (map, filters, regions) and one file per feature:
-                    cities.js, places.js, year.js, compare.js, saved.js, share.js
+                    cities.js, places.js, year.js, compare.js, saved.js, share.js,
+                    similar.js, surprise.js
 static/geo/         Region outlines (generated)
 static/vendor/      Leaflet 1.9.4
 data/               regions.json, cities.json, places.json (generated)
@@ -121,10 +127,11 @@ run.bat, run.sh     Set up and start in one step
 
 | Method and path | Returns |
 |---|---|
-| `GET /api/meta` | Filter names, level labels, month names, default threshold |
-| `POST /api/match` | Body `{"filters": {"coast": "high"}, "month": 7}`. A score per region |
-| `GET /api/regions` | Id, name and country of every region |
+| `GET /api/meta` | Filter names, level labels, month names, default threshold, starting cities, distance range, countries |
+| `POST /api/match` | Body `{"filters": {"coast": "high"}, "month": 7}`, optionally with `"origin": "istanbul"`, `"max_km": 1500` and `"countries": ["IT", "EL"]`. A score per region, its distance when an origin is given, and `outside` naming the limits it falls outside |
+| `GET /api/regions` | Id, name, country and centre of every region |
 | `GET /api/regions/<id>?month=7` | One region with climate, levels and cities |
+| `GET /api/regions/<id>/similar?count=5` | The regions most like this one (1 to 10), each with how alike it is in percent |
 | `POST /api/regions/<id>/year` | Body `{"filters": {...}}`. The region's score in each of the twelve months |
 | `GET /api/cities` | Every city, briefly |
 | `GET /api/cities/<id>` | One city with notes and places |
@@ -137,7 +144,7 @@ pytest
 
 The tests cover the scoring, the API, the consistency of the data files, and the parsing and download handling in the build scripts. They never use the network.
 
-Twenty more tests drive the page in a real browser. They are skipped unless Playwright is installed:
+Thirty-one more tests drive the page in a real browser. They are skipped unless Playwright is installed:
 
 ```bash
 pip install -r requirements-browser.txt
@@ -166,6 +173,7 @@ The address holds the view, so it can be bookmarked or sent:
 
 ```
 /?temperature=high&coast=high&month=7&fit=80&region=ES61
+/?coast=high&from=istanbul&maxkm=1500&countries=EL,HR
 ```
 
 | Part | Meaning |
@@ -173,6 +181,8 @@ The address holds the view, so it can be bookmarked or sent:
 | `temperature`, `rainfall`, `coast`, `nature`, `historic`, `crowd` | `low`, `medium` or `high` |
 | `month` | 1 to 12 |
 | `fit` | The fit line, 50 to 95 |
+| `from`, `maxkm` | Starting city (`istanbul`, `ankara` or `izmir`) and the furthest distance in km |
+| `countries` | Country codes separated by commas, for example `IT,ES` |
 | `region` or `city` | The open card, for example `ES61` or `seville-es` |
 | `map` | `terrain` or `satellite` |
 | `compare` | Region ids separated by commas; add `show=compare` to open the table |

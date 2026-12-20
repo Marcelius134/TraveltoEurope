@@ -61,6 +61,94 @@ def test_regions_without_data_are_counted_not_hidden(page):
     expect(page.locator("#results")).to_contain_text("regions have no data yet")
 
 
+def test_a_distance_limit_keeps_far_regions_dark(page):
+    expect(page.locator("#distance-row")).to_be_hidden()
+    page.locator('#origin-list button[data-origin="istanbul"]').click()
+    expect(page.locator("#distance-row")).to_be_visible()
+    expect(page.locator(".results__count")).to_contain_text("regions fit")
+    # With no other filter the list is the closest regions, with their distance.
+    expect(page.locator(".results__list button").first).to_contain_text("Istanbul")
+    expect(page.locator(".results__score").first).to_contain_text("km")
+    before = page.locator(".leaflet-glow-pane path").count()
+    page.locator("#max-distance").fill("1000")
+    expect(page.locator("#max-distance-value")).to_have_text("1,000 km")
+    expect(page.locator("#distance-note")).to_contain_text("1,000 km from Istanbul")
+    page.wait_for_function("() => window.ET.state.ranked.every((r) => r.distance_km <= 1000 || r.outside.length)")
+    assert 0 < page.locator(".leaflet-glow-pane path").count() < before
+    assert state(page, "scores.ES61.outside") == ["distance"]
+
+
+def test_a_region_card_says_how_far_it_is(context, base_url):
+    page = open_page(context, base_url, "?coast=high&from=istanbul&maxkm=1000&region=ES61")
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    expect(page.locator(".fit .note")).to_contain_text("Outside your limits")
+    expect(page.locator(".fit__row").first).to_contain_text("From Istanbul")
+    expect(page.locator(".fit__row").first).to_contain_text("too far")
+    assert state(page, "origin") == "istanbul"
+    assert state(page, "maxKm") == 1000
+    expect(page.locator('#origin-list button[data-origin="istanbul"]')).to_have_attribute("aria-pressed", "true")
+
+
+def test_clearing_filters_also_clears_the_distance(page):
+    choose(page, "Seaside")
+    page.locator('#origin-list button[data-origin="izmir"]').click()
+    expect(page).to_have_url(re.compile(r"\?coast=high&from=izmir&maxkm=2000$"))
+    page.locator("#clear-filters").click()
+    expect(page.locator("#results")).to_contain_text("Nothing chosen yet")
+    assert state(page, "origin") is None
+    expect(page.locator("#distance-row")).to_be_hidden()
+
+
+def test_choosing_countries_keeps_the_rest_of_the_map_dark(page):
+    expect(page.locator("#country-summary")).to_have_text("All countries")
+    page.locator("#country-summary").click()
+    page.locator('.chip[data-country="IT"]').click()
+    expect(page.locator("#country-summary")).to_have_text("Italy")
+    expect(page.locator(".results__count")).to_have_text("21 regions fit")
+    choose(page, "Seaside")
+    page.wait_for_function("() => window.ET.state.filters.coast === 'high'")
+    expect(page.locator(".results__list button").first).to_contain_text("Italy")
+    page.locator('.chip[data-country="EL"]').click()
+    expect(page.locator("#country-summary")).to_have_text("Italy, Greece")
+    expect(page).to_have_url(re.compile(r"\?coast=high&countries=IT,EL$"))
+    lit = page.evaluate("() => Object.keys(window.ET.state.scores).filter(window.ET.isMatch)")
+    assert lit and all(region_id[:2] in ("IT", "EL") for region_id in lit)
+
+
+def test_a_link_with_countries_and_a_card_outside_them(context, base_url):
+    page = open_page(context, base_url, "?countries=it,nope,IT&region=ES61")
+    assert state(page, "countries") == ["IT"]
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    expect(page.locator(".fit__score")).to_have_text("Outside your limits")
+    expect(page.locator(".fit__row")).to_contain_text("Not in the countries you chose")
+
+
+def test_surprise_me_opens_a_region_that_fits(page):
+    choose(page, "Hot", "Seaside")
+    expect(page.locator(".results__count")).to_be_visible()
+    page.locator("#surprise").click()
+    expect(page.locator("#drawer")).to_be_visible()
+    picked = state(page, "selected")
+    assert page.evaluate("(id) => window.ET.isMatch(id)", picked)
+    # A second press opens a different region.
+    page.locator("#surprise").click()
+    page.wait_for_function("(id) => window.ET.state.selected !== id", arg=picked)
+
+
+def test_surprise_me_with_nothing_chosen_opens_any_region(page):
+    page.locator("#surprise").click()
+    expect(page.locator("#drawer")).to_be_visible()
+    assert state(page, "selected") in page.evaluate("() => Object.keys(window.ET.state.names)")
+
+
+def test_surprise_me_says_so_when_nothing_fits(context, base_url):
+    page = open_page(context, base_url, "?coast=high&countries=LI")  # Liechtenstein has no sea
+    expect(page.locator(".results__count")).to_have_text("No region fits yet")
+    page.locator("#surprise").click()
+    expect(page.locator("#surprise")).to_contain_text("Loosen a filter")
+    expect(page.locator("#drawer")).to_be_hidden()
+
+
 # ---------- Region, city and places ----------
 
 def test_a_region_card_explains_the_fit_and_the_best_months(page):
@@ -172,6 +260,59 @@ def test_no_more_than_three_regions_can_be_compared(page):
     page.locator(".tray__remove").first.click()
     expect(page.locator('#drawer-actions [data-action="compare"]')).to_be_enabled()
     assert len(state(page, "compare")) == 2
+
+
+def outline_colour(page, region_id):
+    """The colour Leaflet drew a region's outline in."""
+    return page.evaluate("(id) => window.ET.layersById[id].options.color", region_id)
+
+
+def test_compared_regions_are_outlined_on_the_map(page):
+    choose(page, "Seaside")
+    pick_for_comparison(page, 0)
+    pick_for_comparison(page, 1)
+    first, second = state(page, "compare")
+    ordinary = page.evaluate("() => Object.keys(window.ET.layersById).find((id) => !window.ET.state.compare.includes(id))")
+    assert outline_colour(page, first) == outline_colour(page, second)
+    assert outline_colour(page, first) != outline_colour(page, ordinary)
+    # Still marked on the light terrain map, in a darker shade.
+    dark_shade = outline_colour(page, first)
+    page.locator('.basemaps button[data-basemap="terrain"]').click()
+    assert outline_colour(page, first) not in (dark_shade, outline_colour(page, ordinary))
+    # Leaving the comparison takes the mark away.
+    page.locator(".tray__remove").first.click()
+    assert outline_colour(page, first) == outline_colour(page, ordinary)
+    assert outline_colour(page, second) != outline_colour(page, ordinary)
+
+
+def test_saved_regions_carry_a_heart_on_the_map(context, base_url):
+    page = open_page(context, base_url, "?region=ES61")
+    expect(page.locator(".saved-mark")).to_have_count(0)
+    page.locator('#drawer-actions [data-action="save"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    expect(page.locator(".saved-mark")).to_have_attribute("title", "Andalusia (saved)")
+    # Saved cities have their own dot already; only regions get a heart.
+    page.locator(".city-list button", has_text="Seville").click()
+    page.locator('#drawer-actions [data-action="save"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    # The heart is still there after a reload, and goes when the region is removed.
+    page.goto(base_url + "/", wait_until="domcontentloaded")
+    expect(page.locator(".saved-mark")).to_have_count(1)
+    page.locator(".saved-mark").click()
+    expect(page.locator("#drawer-title")).to_have_text("Andalusia")
+    page.locator('.saved__remove[aria-label*="Andalusia"]').click()
+    expect(page.locator(".saved-mark")).to_have_count(0)
+
+
+def test_a_region_card_suggests_regions_like_it(context, base_url):
+    page = open_page(context, base_url, "?region=ES61")
+    section = page.locator('[data-section="similar"]')
+    expect(section.locator(".similar-list button")).to_have_count(5)
+    expect(section.locator(".similar-list__score").first).to_contain_text("% alike")
+    expect(section.locator(".fineprint")).to_contain_text("Compared on climate")
+    first = section.locator(".similar-list__name").first.evaluate("(node) => node.firstChild.textContent")
+    section.locator(".similar-list button").first.click()
+    expect(page.locator("#drawer-title")).to_have_text(first)
 
 
 # ---------- Saved places ----------
