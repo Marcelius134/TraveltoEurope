@@ -536,14 +536,21 @@
             : null;
 
     state.month = Number.isInteger(choices.month) && choices.month >= 1 && choices.month <= 12 ? choices.month : null;
-    const knownOrigin = state.meta.origins.some((origin) => origin.name === choices.origin);
-    state.origin = knownOrigin ? choices.origin : null;
+    // The distance and country limits change only when the caller names them.
+    // A shared link always does; choosing a travel profile does not, so its
+    // limits stay as the person set them.
+    if ("origin" in choices) {
+      const knownOrigin = state.meta.origins.some((origin) => origin.name === choices.origin);
+      state.origin = knownOrigin ? choices.origin : null;
+    }
     const distance = state.meta.distance;
     if (Number.isFinite(choices.maxKm) && choices.maxKm >= distance.min && choices.maxKm <= distance.max) {
       state.maxKm = Math.round(choices.maxKm / distance.step) * distance.step;
     }
-    const codes = state.meta.countries.map((country) => country.code);
-    state.countries = (choices.countries || []).filter((code, index, all) => codes.includes(code) && all.indexOf(code) === index);
+    if ("countries" in choices) {
+      const codes = state.meta.countries.map((country) => country.code);
+      state.countries = (choices.countries || []).filter((code, index, all) => codes.includes(code) && all.indexOf(code) === index);
+    }
     const min = Number(thresholdInput.min);
     const max = Number(thresholdInput.max);
 
