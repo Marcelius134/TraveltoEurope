@@ -1,0 +1,191 @@
+/* The AI assistant box and the "Why this region?" section. Uses the app's theme colours. */
+
+.ai-assistant { margin: 0; }
+
+.ai-assistant__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.ai-assistant textarea {
+    width: 100%;
+    min-height: 64px;
+    resize: vertical;
+    padding: 10px 12px;
+    background: var(--panel-raised);
+    color: var(--text);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 0.92rem;
+    box-sizing: border-box;
+}
+
+.ai-assistant textarea:focus {
+    outline: none;
+    border-color: var(--accent-text);
+}
+
+.ai-assistant__send {
+    align-self: flex-end;
+    padding: 8px 16px;
+    background: var(--glow);
+    color: var(--glow-ink);
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ai-assistant__send:disabled { opacity: 0.55; cursor: default; }
+
+.ai-examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.ai-examples button {
+    padding: 4px 10px;
+    background: transparent;
+    color: var(--text-soft);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+    text-align: left;
+}
+
+.ai-examples button:hover { color: var(--text); border-color: var(--line); }
+
+.ai-status { min-height: 1.2em; margin: 8px 0 0; color: var(--text-soft); font-size: 0.85rem; }
+
+.ai-understood { margin-top: 10px; }
+.ai-label { margin: 0 0 6px; color: var(--text-soft); font-size: 0.8rem; }
+.ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+
+.ai-chip {
+    padding: 3px 10px;
+    background: var(--panel-raised);
+    color: var(--text);
+    border: 1px solid var(--accent-line);
+    border-radius: 999px;
+    font-size: 0.8rem;
+}
+
+.ai-top { margin: 0 0 6px; color: var(--text); font-size: 0.88rem; }
+
+.ai-explain__output { margin-top: 10px; }
+.ai-answer { margin: 0 0 6px; line-height: 1.5; }
+
+.ai-notice {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    background: var(--panel-raised);
+    color: var(--text);
+    border-left: 3px solid var(--glow);
+    border-radius: 6px;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+/* ---------- Conversation ---------- */
+
+.ai-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ai-head .section-title { margin: 0; }
+
+.ai-reset {
+    padding: 3px 10px;
+    background: transparent;
+    color: var(--text-soft);
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+.ai-reset:hover { color: var(--text); border-color: var(--line); }
+
+.ai-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 360px;
+    margin-top: 10px;
+    padding-right: 4px;
+    overflow-y: auto;
+}
+
+.ai-msg {
+    max-width: 94%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.ai-msg--assistant { align-self: flex-start; background: var(--panel-raised); color: var(--text); border: 1px solid var(--hairline); }
+.ai-msg--user { align-self: flex-end; background: var(--glow); color: var(--glow-ink); }
+.ai-msg--typing { opacity: 0.7; font-style: italic; }
+.ai-msg__text { margin: 0; white-space: pre-wrap; }
+.ai-msg .ai-label { margin: 8px 0 4px; }
+.ai-msg .ai-chips { margin: 0 0 4px; }
+.ai-msg .fineprint { margin: 6px 0 0; }
+.ai-msg .ai-notice { margin: 8px 0 0; }
+
+.ai-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ai-suggestions:empty { display: none; }
+
+.ai-suggestion {
+    padding: 5px 12px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--accent-line);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-align: left;
+}
+.ai-suggestion:hover { background: var(--panel-raised); }
+.ai-suggestion--plan { border-color: var(--glow); font-weight: 600; }
+
+.ai-form-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ai-days { display: flex; align-items: center; gap: 6px; color: var(--text-soft); font-size: 0.8rem; }
+.ai-days select {
+    padding: 4px 8px;
+    background: var(--panel-raised);
+    color: var(--text);
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.8rem;
+}
+
+.ai-assistant textarea:disabled { opacity: 0.6; }
+
+/* ---------- Route plan ---------- */
+
+.ai-plan h4 { margin: 8px 0 6px; font-size: 1rem; }
+.ai-plan__intro { margin: 0 0 6px; }
+.ai-plan__time { margin: 0 0 8px; color: var(--text-soft); font-size: 0.85rem; }
+.ai-plan__days { margin: 0; padding: 0; list-style: none; }
+.ai-plan__days > li { margin-bottom: 10px; }
+.ai-plan__days ul { margin: 4px 0; padding-left: 16px; }
+.ai-plan__days ul li { margin-bottom: 3px; }
+.ai-plan__tip { margin: 2px 0 0; color: var(--text-soft); font-size: 0.82rem; }
+.ai-plan__tips { margin: 6px 0; padding-left: 18px; color: var(--text-soft); font-size: 0.85rem; }
+.ai-plan__actions { margin-top: 8px; }
+
+.ai-copy {
+    padding: 4px 12px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--accent-line);
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.ai-explain__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
