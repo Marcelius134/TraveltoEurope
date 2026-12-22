@@ -16,6 +16,7 @@
  <link rel="stylesheet" href="{{ url_for('static', filename='css/comparison_export.css') }}">
  <link rel="stylesheet" href="{{ url_for('static', filename='css/trip_planner.css') }}">
  <link rel="stylesheet" href="{{ url_for('static', filename='css/trip_map.css') }}">
+ <link rel="stylesheet" href="{{ url_for('static', filename='css/ai.css') }}">
  <script>
     // Apply the saved theme before the page paints, so it doesn't flash.
     try {
@@ -108,6 +109,49 @@
   </div>
 </section>
 
+<section class="ai-assistant" aria-labelledby="ai-title">
+  <div class="ai-head">
+    <h2 id="ai-title" class="section-title">
+      Ask the assistant
+    </h2>
+    <button type="button" id="ai-reset" class="ai-reset" hidden>New chat</button>
+  </div>
+
+  <div id="ai-thread" class="ai-thread" role="log" aria-live="polite"></div>
+  <div id="ai-suggestions" class="ai-suggestions"></div>
+
+  <form id="ai-form" class="ai-assistant__field">
+    <textarea
+      id="ai-input"
+      maxlength="500"
+      rows="2"
+      placeholder="Describe your trip, or say you're not sure. Example: warm and quiet by the sea in May"
+      aria-label="Message to the assistant"></textarea>
+    <div class="ai-form-row">
+      <label class="ai-days">
+        Trip length
+        <select id="ai-days" aria-label="Trip length in days">
+          <option value="">Not set</option>
+          <option value="1">1 day</option>
+          <option value="2">2 days</option>
+          <option value="3">3 days</option>
+          <option value="4">4 days</option>
+          <option value="5">5 days</option>
+          <option value="7">A week</option>
+        </select>
+      </label>
+      <button type="submit" id="ai-submit" class="ai-assistant__send">Send</button>
+    </div>
+  </form>
+
+  <div id="ai-examples" class="ai-examples" aria-label="Examples">
+    <button type="button" data-example="Warm and quiet by the sea in May">Warm, quiet, sea, May</button>
+    <button type="button" data-example="Mayıs'ta İstanbul'dan 2000 km içinde, tarihi ve sakin bir yer">Türkçe örnek</button>
+    <button type="button" data-example="I don't know where to go, can you help me decide?">I'm not sure</button>
+  </div>
+
+  <p id="ai-status" class="ai-status" role="status" aria-live="polite"></p>
+</section>
 
 
 <section class="trip-launcher"
@@ -686,6 +730,7 @@
   <script src="{{ url_for('static', filename='js/share.js') }}"></script>
   <script src="{{ url_for('static', filename='js/search.js') }}"></script>
   <script src="{{ url_for('static', filename='js/presets.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/ai.js') }}"></script>
   <script src="{{ url_for('static', filename='js/trip_planner.js') }}"></script>
 <script src="{{ url_for('static', filename='js/trip_map.js') }}"></script>
 </body>
