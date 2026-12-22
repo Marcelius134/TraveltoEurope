@@ -11,6 +11,7 @@ import preset_matcher
 import trip_planner as planner
 from trip_planner_pdf import generate_trip_pdf
 from store import Store
+from ai_routes import create_ai_blueprint
 from comparison_export import generate_comparison_csv
 from search import search_destinations
 from presets import (
@@ -102,6 +103,7 @@ def create_app(store=None):
     app = Flask(__name__)
     app.json.sort_keys = False
     store = store or Store()
+            app.register_blueprint(create_ai_blueprint(store))
 
     @app.get("/")
     def index():
