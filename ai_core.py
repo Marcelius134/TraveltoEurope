@@ -30,7 +30,7 @@ import matcher
 # ---------- Settings ----------
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 REQUEST_TIMEOUT_S = 20   # one try
 TOTAL_TIMEOUT_S = 30     # all tries together; Flask waits 35 seconds
 BUSY_STATUSES = (429, 500, 502, 503, 504)
