@@ -31,7 +31,8 @@ import matcher
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 DEFAULT_MODEL = "gemini-3.8-flash"
-REQUEST_TIMEOUT_S = 25
+REQUEST_TIMEOUT_S = 20   # one try
+TOTAL_TIMEOUT_S = 30     # all tries together; Flask waits 35 seconds
 BUSY_STATUSES = (429, 500, 502, 503, 504)
 RETRIES = 2
 RETRY_WAIT_S = 1.5
@@ -44,6 +45,7 @@ def settings():
         "api_key": os.environ.get("AI_API_KEY", "").strip(),
         "base_url": os.environ.get("AI_BASE_URL", DEFAULT_BASE_URL).strip().rstrip("/"),
         "model": os.environ.get("AI_MODEL", DEFAULT_MODEL).strip(),
+        "effort": os.environ.get("AI_REASONING_EFFORT", "").strip().lower(),
     }
 
 
@@ -67,25 +69,31 @@ def _complete(messages, json_mode, temperature):
     config = settings()
     if not config["api_key"]:
         raise AIError("No AI_API_KEY is set.")
-    body = {
-        "model": config["model"],
-        "temperature": temperature,
-        "messages": messages,
-    }
+    body = {"model": config["model"], "messages": messages}
+    if config["model"].startswith("gemini-3"):
+        # Gemini 3 models think before they answer, and by default long enough
+        # to run into the timeout. "low" is Google's advice for live chat.
+        # They no longer take a temperature.
+        body["reasoning_effort"] = config["effort"] or "low"
+    else:
+        body["temperature"] = temperature
+        if config["effort"]:
+            body["reasoning_effort"] = config["effort"]
     if json_mode:
         body["response_format"] = {"type": "json_object"}
     response = None
+    deadline = time.monotonic() + TOTAL_TIMEOUT_S
     for attempt in range(RETRIES + 1):
         try:
             response = requests.post(
                 config["base_url"] + "/chat/completions",
                 headers={"Authorization": "Bearer " + config["api_key"]},
                 json=body,
-                timeout=REQUEST_TIMEOUT_S,
+                timeout=max(1, min(REQUEST_TIMEOUT_S, deadline - time.monotonic())),
             )
         except requests.RequestException as error:
             raise AIError("Could not reach the AI provider: " + type(error).__name__) from error
-        if response.status_code not in BUSY_STATUSES or attempt == RETRIES:
+        if response.status_code not in BUSY_STATUSES or attempt == RETRIES or time.monotonic() + RETRY_WAIT_S >= deadline:
             break
         time.sleep(RETRY_WAIT_S)  # the provider is busy right now: wait a moment, then ask again
     if response.status_code != 200:

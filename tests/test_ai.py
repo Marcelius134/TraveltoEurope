@@ -195,6 +195,33 @@ def test_parse_with_a_model(store, monkeypatch):
     assert sent["body"]["messages"][1]["content"] == "sakin, deniz kenarında, mayısta"
 
 
+@pytest.mark.parametrize(
+    "model, effort, expected",
+    [
+        ("gemini-3.8-flash", "", {"reasoning_effort": "low"}),
+        ("gemini-3.8-flash", "medium", {"reasoning_effort": "medium"}),
+        ("llama-3.3-70b-versatile", "", {"temperature": 0}),
+    ],
+)
+def test_gemini_3_is_asked_to_think_briefly(monkeypatch, model, effort, expected):
+    monkeypatch.setenv("AI_API_KEY", "test-key")
+    monkeypatch.setenv("AI_MODEL", model)
+    monkeypatch.setenv("AI_REASONING_EFFORT", effort)
+    sent = {}
+    monkeypatch.setattr(ai_core.requests, "post", lambda *a, **k: sent.update(k["json"]) or FakeResponse("{}"))
+    ai_core.chat_json("system", "user")
+    assert {key: sent[key] for key in ("reasoning_effort", "temperature") if key in sent} == expected
+
+
+def test_retries_stop_at_the_total_time_limit(store, monkeypatch):
+    monkeypatch.setenv("AI_API_KEY", "test-key")
+    monkeypatch.setattr(ai_core, "TOTAL_TIMEOUT_S", 0)
+    calls = []
+    monkeypatch.setattr(ai_core.requests, "post", lambda *a, **k: calls.append(1) or FakeResponse("", status=503))
+    assert ai_core.parse_sentence("in May", store.regions)["source"] == "rules"
+    assert len(calls) == 1
+
+
 def test_busy_provider_is_retried(store, monkeypatch):
     monkeypatch.setenv("AI_API_KEY", "test-key")
     monkeypatch.setattr(ai_core, "RETRY_WAIT_S", 0)
