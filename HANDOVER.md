@@ -6,7 +6,7 @@ Read this file, then `STATUS.md` (what is real data and what is an estimate), th
 
 ## Start here
 
-1. Run the app: double-click `run.bat` on Windows, or run `./run.sh` on Mac and Linux. The first run sets everything up and opens http://127.0.0.1:5000. `README.md` has the manual steps if the script fails.
+1. Run the app: double-click `run.bat` on Windows, or run `./run.sh` on Mac and Linux. The first run sets everything up and opens http://127.0.0.1:5000. `README.md` has the manual steps if the script fails, and how to turn on the AI.
 2. Click around for five minutes: choose a travel profile, set a distance limit, open a lit region, open one of its cities, compare two regions and download the PDF, save one, plan a short trip, switch the theme.
 3. Run the tests: `venv\Scripts\python -m pytest` (Windows) or `venv/bin/python -m pytest`. Everything should pass before you change anything.
 4. Read "How a click travels" below, then open the one or two files your task touches.
@@ -61,6 +61,9 @@ The server holds no state between requests. Filters, profile, limits, month, fit
 |---|---|
 | `app.py` | The Flask app: one page and the JSON API. No scoring logic. |
 | `matcher.py` | The filter definitions and every scoring rule. No Flask code, so it can be read and tested alone. |
+| `ai_core.py`, `ai_chat.py` | The AI assistant: sentence to filters, conversation, routes, checks on what the model says, and the fallback rules. |
+| `ai_routes.py` | Flask addresses under `/api/ai/`. They forward to the AI service and check its answer. |
+| `ai_service/main.py` | The FastAPI service on port 8000 that holds the key and asks the language model. |
 | `store.py` | Loads the three JSON files once and answers lookups. |
 | `similar.py` | Finds the regions most like a given one ("Regions like this"). |
 | `presets.py` | The six travel profiles: their filters, weights and good months. |
@@ -90,6 +93,7 @@ Plain scripts, no build step and no framework. `app.js` creates one shared objec
 | `static/js/compare.js` | The Compare button, the tray over the map and the comparison table. |
 | `static/js/saved.js` | The Save button and the Saved list. Stored in the browser only. |
 | `static/js/share.js` | Keeps the address in step with the view, reads it on load, and the copy-link button. |
+| `static/js/ai.js` | The assistant's chat, "Why this region?" and "Plan a route". The chat is kept in the browser. |
 | `static/js/similar.js` | "Regions like this" in the region card. |
 | `static/js/surprise.js` | The "Surprise me" button. |
 | `static/js/search.js` | The search box and its suggestions. |
@@ -185,6 +189,7 @@ Add a function in `app.py` inside `create_app`. Return `jsonify({"error": "..."}
 | `pytest tests/test_presets.py tests/test_preset_matcher.py` | Travel profiles and their scoring. |
 | `pytest tests/test_search.py` | Name search. |
 | `pytest tests/test_comparison_*.py` | The comparison report, CSV and PDF. |
+| `pytest tests/test_ai.py tests/test_ai_chat.py` | The AI assistant, with a stand-in for the language model. |
 | `pytest tests/test_trip_planner*.py` | The trip planner and its PDF. |
 | `pytest tests/test_data.py` | The data files agree with each other. |
 | `pytest tests/test_scripts.py tests/test_fetch.py` | Build-script parsing and download handling, with no network. |
@@ -204,7 +209,7 @@ They block every request that is not to the local server, so they need no intern
 `STATUS.md` has the full list. The three that matter most:
 
 1. **The data downloads have never run against the real services.** Climate, heritage and Wikivoyage steps were written and tested with made-up answers only. Until someone runs `python -m scripts.build_data all`, 282 of 328 regions cannot be scored on temperature or rainfall. This is the first task in `docs/tasks.md`.
-2. **Nobody has tried `run.bat`.** It was written on Linux. `run.sh` was tried and works.
+2. **`run.bat` works on Windows, `run.sh` on Linux.** `start_all.bat` also starts the AI service; try it with a real key before a demo.
 3. **The page was built without seeing the base map.** The environment it was built in could not load map tiles. Only the terrain map has since been seen on a real computer. The dark map (changed to Esri's after that), the satellite map and the warm theme over a real map have not been reviewed.
 
 ## Decisions already made

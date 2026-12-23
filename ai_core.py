@@ -15,7 +15,7 @@ suggest, but only valid filters, months, cities and country codes get through.
 
 The model is reached through an "OpenAI-compatible" chat endpoint. Gemini,
 Groq, OpenAI and others all offer one, so changing provider means changing
-three lines in .env (see .env.example).
+three lines in .env (see env.example).
 """
 import json
 import os

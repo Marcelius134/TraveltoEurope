@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 20 December 2026
+Last updated: 23 December 2026
 
 ## Done and working
 
@@ -24,9 +24,10 @@ Last updated: 20 December 2026
 - Dark, terrain and satellite base maps
 - Two colour themes for the panels, night and warm, switched with the moon and sun buttons; the choice is remembered
 - Data build script with one step per source; downloads are cached, retried and resumable
-- Start scripts: `run.bat` and `run.sh`
-- 1,319 tests without a browser and 37 in a real browser (run `python -m pytest`; the browser tests need `requirements-browser.txt`)
-  - includes 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests, 551 personal trip planner tests, 21 tests for travel profiles combined with the distance and country limits and 19 tests for the comparison report with limits
+- AI assistant: a chat in English or Turkish that sets the filters, explains why a region fits and writes a day-by-day route. A FastAPI service talks to the language model (Google Gemini by default); without a key, keyword rules answer. The automated tests use a stand-in for the model
+- Start scripts: `run.bat` and `run.sh` for the website, `start_all.bat` for the website and the AI service
+- 1,439 tests without a browser and 37 in a real browser (run `python -m pytest`; the browser tests need `requirements-browser.txt`)
+  - includes 31 destination search tests, 215 travel preference preset tests, 348 comparison export tests, 551 personal trip planner tests, 21 tests for travel profiles combined with the distance and country limits, 19 tests for the comparison report with limits and 120 tests for the AI assistant
 - Manual destination search checks completed, including keyboard navigation, theme compatibility and mobile layout
 
 - Region and city search with autocomplete suggestions
