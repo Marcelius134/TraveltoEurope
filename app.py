@@ -103,7 +103,7 @@ def create_app(store=None):
     app = Flask(__name__)
     app.json.sort_keys = False
     store = store or Store()
-            app.register_blueprint(create_ai_blueprint(store))
+    app.register_blueprint(create_ai_blueprint(store))
 
     @app.get("/")
     def index():
