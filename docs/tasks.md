@@ -5,7 +5,7 @@ Each task below is written so it can be pasted into a GitHub issue as it is. The
 | # | Task | Size | Area |
 |---|---|---|---|
 | 1 | Run the data build and review the result | S, plus waiting | Data |
-| 2 | Try the start script on Windows | S | Setup |
+| 2 | ~~Try the start script on Windows~~ (done for `run.bat`) | S | Setup |
 | 3 | Check the page in other browsers and screen sizes | S | Interface |
 | 4 | Retake the README screenshots with the real map | S | Docs |
 | 5 | English names for every region | M | Data |
@@ -17,7 +17,7 @@ Each task below is written so it can be pasted into a GitHub issue as it is. The
 | 11 | Activity filter | L | Data and interface |
 | 12 | Turkish interface with a language switch | M | Interface |
 | 13 | Phone layout: decided desktop only, code still to tidy | S | Interface |
-| 14 | Search by typing a sentence | L | Later |
+| 14 | ~~Search by typing a sentence~~ (done) | L | Later |
 
 Do task 1 first. Tasks 2 to 4 are good first commits.
 
@@ -44,7 +44,7 @@ Do task 1 first. Tasks 2 to 4 are good first commits.
 
 ## 2. Try the start script on Windows
 
-**Why.** `run.bat` was written on Linux and has never run.
+**Done** for `run.bat` on 20 December 2026. `start_all.bat`, which also starts the AI service, still needs the same check.
 
 **What to do.** Delete the `venv` folder if there is one. Double-click `run.bat`. It should create `venv`, install the packages, start the app and open the browser. Try it a second time (it should start faster). Try it from a folder whose path contains a space. Fix what breaks.
 
@@ -198,6 +198,8 @@ Do task 1 first. Tasks 2 to 4 are good first commits.
 ---
 
 ## 14. Search by typing a sentence
+
+**Done.** The AI assistant does this: `ai_core.py` holds the keyword rules and `ai_service/` asks a language model when there is a key.
 
 **Why.** "Somewhere warm and quiet by the sea in May" is how people ask.
 

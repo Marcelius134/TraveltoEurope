@@ -18,7 +18,7 @@ if errorlevel 1 goto no_venv
 "venv\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check -r requirements.txt
 if errorlevel 1 goto no_packages
 
-if not exist ".env" echo NOTE: no .env file found. The AI will use simple keyword matching. See .env.example.
+if not exist ".env" echo NOTE: no .env file found. The AI will use simple keyword matching. See env.example.
 start "EuropeTravel AI service" cmd /k ""venv\Scripts\python.exe" -m uvicorn ai_service.main:app --port 8000"
 
 echo.

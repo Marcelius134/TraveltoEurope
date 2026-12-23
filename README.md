@@ -10,6 +10,7 @@ Term project for the course "Web Programming with Python and Git".
 
 ## What it does
 
+- **AI assistant.** Describe the trip in your own words, in English or Turkish. The assistant turns it into filters on the map, asks one follow-up question at a time, explains why a region fits and writes a day-by-day route. Without an API key it falls back to keyword rules, so it always answers.
 - **Search.** Type a region or city name; accents and other spellings work (Sevilla or Seville, München or Munich). Arrow keys and Enter pick a result.
 - **Travel profiles.** Six ready-made sets of filters: Beach Holiday, Nature Escape, Cultural Trip, Quiet Retreat, Winter Escape and Balanced Trip. Each has its own scoring and suggests the best months. A profile works together with the distance and country limits.
 - **Filters.** Temperature, rainfall, sea and coast, mountains and wild nature, historic feel, crowds, plus a month and a "how close a fit" line.
@@ -34,15 +35,15 @@ The pictures were taken where the base map could not load, so the background beh
 
 ## Run it
 
-You need Python 3.10 or newer and an internet connection (the base map and fonts come from other servers). `requirements.txt` also installs ReportLab, which makes the PDF reports.
+You need Python 3.10 or newer and an internet connection (the base map and fonts come from other servers). `requirements.txt` also installs ReportLab, which makes the PDF reports, and FastAPI, which runs the AI service.
 
-**The short way.** On Windows, double-click `run.bat`. On Mac or Linux, run `./run.sh`. The first run sets everything up, then the app opens in your browser.
+**The short way.** On Windows, double-click `run.bat`. On Mac or Linux, run `./run.sh`. The first run sets everything up, then the app opens in your browser. This starts the website only; to have the assistant use a language model, see [Turn on the AI](#turn-on-the-ai).
 
 **By hand.**
 
 ```bash
-git clone https://github.com/Marcelius134/EuropeTravel.git
-cd EuropeTravel
+git clone https://github.com/Marcelius134/TraveltoEurope.git
+cd TraveltoEurope
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
@@ -52,6 +53,16 @@ flask run
 Then open http://127.0.0.1:5000.
 
 The repository already contains the data the app needs, so it works straight after cloning. Climate and heritage are only filled in for 46 well-known regions until you run the data build below.
+
+## Turn on the AI
+
+The assistant works without this step, using keyword rules. For free-form answers it needs a key for a language model. Google Gemini is the default; Groq, OpenAI and others with an OpenAI-compatible address work too.
+
+1. Copy `env.example` to a new file named `.env` in the same folder.
+2. Put your key after `AI_API_KEY=`. A Gemini key comes from [Google AI Studio](https://aistudio.google.com/apikey). Git ignores `.env`; never commit the key.
+3. On Windows, double-click `start_all.bat`. It opens the website and the AI service in two windows; keep both open. On Mac or Linux, run `./run.sh` in one terminal and `sh run_ai.sh` in another.
+
+http://127.0.0.1:8000/health says whether a key was found (`"llm_configured": true`), and http://127.0.0.1:8000/docs lists the service's addresses.
 
 ## Fill in the rest of the data
 
@@ -90,6 +101,7 @@ You can also run one step at a time:
  static/js/search.js  ──────▶    /api/search    ──▶ search.py
  static/js/compare.js ──────▶    /api/compare/export/pdf ──▶ comparison_pdf.py
  static/js/trip_planner.js ─▶    /api/trips/... ──▶ trip_planner.py, trip_planner_pdf.py
+ static/js/ai.js      ──────▶    /api/ai/...    ──▶ ai_routes.py ──▶ ai_service/ (FastAPI) ──▶ language model
  static/js/cities.js  ──────▶    /api/cities    ──▶ store.py ────┼──▶ data/regions.json
    city dots, city card                                          │    data/cities.json
  static/js/places.js                                             │    data/places.json
@@ -104,6 +116,9 @@ You can also run one step at a time:
 3. `matcher.py` scores all 328 regions and returns the list, best first. With a travel profile, `preset_matcher.py` scores them instead and `matcher.apply_limits()` adds the distance and country limits. A region outside a limit keeps its score but never lights up.
 4. The page lights up every region at or above the fit threshold. Moving the threshold slider needs no new request.
 5. Clicking a region, city or place asks the API for that one record. A region card also asks `/api/regions/<id>/similar`, which `similar.py` answers.
+6. A message to the assistant goes from Flask to the FastAPI service on port 8000, which holds the key and asks the language model. The browser never sees the key.
+
+**The AI only suggests.** Its answer is checked against `matcher.py`, so only real filters, months, cities and countries reach the map, and the regions always come from the app's own scoring. If the service is off, the key is missing or the model fails, the rules in `ai_core.py` and `ai_chat.py` answer instead, and the page says so.
 
 The scoring rule is described in `SCHEMA.md`. All of it lives in `matcher.py`, which has no Flask code in it and can be read and tested on its own. The same goes for `similar.py`.
 
@@ -118,13 +133,17 @@ preset_matcher.py   Scoring with a travel profile
 search.py           Region and city search by name
 comparison_export.py, comparison_pdf.py   The comparison report (CSV and PDF)
 trip_planner.py, trip_planner_pdf.py      Trip checks, statistics and the PDF itinerary
+ai_core.py          The assistant: sentence to filters, why a region fits, checks and fallback rules
+ai_chat.py          The assistant's conversation and day-by-day routes
+ai_routes.py        Flask addresses for the assistant
+ai_service/main.py  The FastAPI service that talks to the language model
 store.py            Loads the JSON data files
 templates/          The single HTML page
 static/css/         Styles
 static/js/          app.js (map, filters, regions) and one file per feature:
                     cities.js, places.js, year.js, compare.js, saved.js, share.js,
                     similar.js, surprise.js, search.js, presets.js,
-                    trip_planner.js, trip_map.js
+                    trip_planner.js, trip_map.js, ai.js
 static/fonts/       DejaVu fonts for the PDF reports
 static/geo/         Region outlines (generated)
 static/vendor/      Leaflet 1.9.4
@@ -134,7 +153,10 @@ data/curated/       Hand-written values
 scripts/            The data build
 tests/              pytest tests; tests/browser/ drives a real browser
 docs/               Tasks for the team, screenshots
-run.bat, run.sh     Set up and start in one step
+run.bat, run.sh     Set up and start the website in one step
+start_all.bat       Windows: the website and the AI service together
+run_ai.bat, run_ai.sh  The AI service on its own
+env.example         Template for .env, the AI settings
 ```
 
 ## API
@@ -155,6 +177,10 @@ run.bat, run.sh     Set up and start in one step
 | `POST /api/compare/export/pdf` | Body `{"region_ids": [...], "filters": {...}, "month": 7, "threshold": 70, "preset_id": null}`, optionally with `"origin"`, `"max_km"` and `"countries"` as for `/api/match`. The comparison report as a PDF (`/api/compare/export` gives CSV) |
 | `POST /api/trips/create`, `/update`, `/destination`, `/activity`, `/notes`, `/summary`, `/validate`, `/validate-saved` | Check and update a planned trip; the browser keeps the trip |
 | `POST /api/trips/export/pdf` | Body `{"trip": {...}}`. The trip itinerary as a PDF |
+| `POST /api/ai/chat` | Body `{"messages": [{"role": "user", "content": "Hot and by the sea in July"}]}`. The assistant's reply, the filters it understood and the regions that fit best. `source` is `ai` or `rules` |
+| `POST /api/ai/parse` | Body `{"text": "..."}`. One sentence turned into filters |
+| `POST /api/ai/explain` | Body `{"region_id": "ITF4", "filters": {...}, "month": 7}`. Why the region fits |
+| `POST /api/ai/plan` | Body `{"region_id": "ITF4", "days": 3}`. A day-by-day route |
 | `GET /api/health` | `{"status": "ok", "regions": 328}` when the app runs |
 
 ## Test it
@@ -163,7 +189,7 @@ run.bat, run.sh     Set up and start in one step
 pytest
 ```
 
-The tests cover the scoring, the API, the consistency of the data files, and the parsing and download handling in the build scripts. They never use the network.
+The tests cover the scoring, the API, the AI assistant (with a stand-in for the language model), the consistency of the data files, and the parsing and download handling in the build scripts. They never use the network.
 
 Thirty-seven more tests drive the page in a real browser. They are skipped unless Playwright is installed:
 
